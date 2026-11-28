@@ -12,7 +12,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(msg.title || 'Dieta & Treino', {
       body: msg.body || '',
       icon: '/icon-192.png',
-      badge: '/favicon-32.png',
+      badge: '/badge-96.png',
       tag: msg.tag || msg.type || 'lembrete',
       renotify: true,
       data: { url: msg.url || '/', actions: msg.actions || [] },
@@ -34,7 +34,7 @@ self.addEventListener('notificationclick', (event) => {
         .then((r) => self.registration.showNotification(r.ok ? `${quick.title} registrados 💧` : 'Não deu para registrar', {
           body: r.ok ? 'Boa! Continue assim.' : 'Abra o app para registrar.',
           icon: '/icon-192.png',
-          badge: '/favicon-32.png',
+          badge: '/badge-96.png',
           tag: 'water-ok',
         }))
         .catch(() => {}),
