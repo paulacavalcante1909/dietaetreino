@@ -90,15 +90,16 @@ export function WorkoutsPage() {
 
       {/* Semana + Treinar */}
       <Card className="overflow-hidden !p-0">
-        <div className="bg-gradient-to-br from-orchid to-primary px-5 pt-4 pb-5 text-white">
+        {/* Cor sólida e suave: superfície do cartão, destaque só no anel e nos ícones */}
+        <div className="px-5 pt-4 pb-4">
           <div className="mb-3 flex items-center justify-between">
-            <p className="text-xs font-bold tracking-wider text-white/80 uppercase">Esta semana</p>
+            <p className="text-xs font-bold tracking-wider text-muted uppercase">Esta semana</p>
             {stats && (
               <button
                 onClick={() => setGoalOpen(true)}
                 aria-label={`Editar meta da semana (${stats.weekly_goal} ${stats.weekly_goal === 1 ? 'treino' : 'treinos'})`}
                 title="Editar meta da semana"
-                className="-mr-1 flex size-8 items-center justify-center rounded-full bg-white/15 active:bg-white/30"
+                className="-mr-1 flex size-8 items-center justify-center rounded-full bg-soft text-link active:scale-90"
               >
                 <Pencil className="size-3.5" />
               </button>
@@ -107,16 +108,16 @@ export function WorkoutsPage() {
 
           <div className="flex items-center gap-4">
             {stats && (
-              <Ring value={weekDone} max={stats.weekly_goal} size={92} stroke={7} color="#ffffff" track="rgba(255,255,255,0.25)">
-                <span className="font-display text-3xl leading-none font-semibold text-white">{stats.week_days}</span>
-                <span className="mt-0.5 text-xs text-white/80">de {stats.weekly_goal}</span>
+              <Ring value={weekDone} max={stats.weekly_goal} size={92} stroke={7} color="var(--color-primary)" track="var(--color-soft)">
+                <span className="font-display text-3xl leading-none font-semibold">{stats.week_days}</span>
+                <span className="mt-0.5 text-xs text-muted">de {stats.weekly_goal}</span>
               </Ring>
             )}
             <div className="min-w-0 flex-1">
               <p className="text-lg leading-snug font-bold">
                 {todayCheckin ? 'Treinou hoje 💪' : stats && stats.week_days >= stats.weekly_goal ? 'Meta batida! 🎉' : 'Bora treinar?'}
               </p>
-              <p className="truncate text-sm text-white/85">
+              <p className="truncate text-sm text-muted">
                 {todayCheckin
                   ? todayCheckin.workout_name
                   : stats
@@ -126,37 +127,37 @@ export function WorkoutsPage() {
                     : ''}
               </p>
             </div>
-            {todayCheckin?.photo_url && <img src={todayCheckin.photo_url} alt="Foto do treino de hoje" className="size-14 shrink-0 rounded-2xl border-2 border-white/70 object-cover" />}
+            {todayCheckin?.photo_url && <img src={todayCheckin.photo_url} alt="Foto do treino de hoje" className="size-14 shrink-0 rounded-2xl object-cover" />}
           </div>
 
           {/* Números: o total leva ao histórico (destacado como botão) */}
           {stats && (
-            <div className="mt-5 grid grid-cols-3 gap-2 text-center">
-              <div className="py-2">
-                <p className="flex items-center justify-center gap-1 font-display text-lg leading-none font-semibold"><Flame className="size-4" />{stats.streak}</p>
-                <p className="mt-1 text-xs text-white/80">{stats.streak === 1 ? 'dia seguido' : 'dias seguidos'}</p>
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-2xl bg-soft py-2.5">
+                <p className="flex items-center justify-center gap-1 font-display text-lg leading-none font-semibold"><Flame className="size-4 text-coral" />{stats.streak}</p>
+                <p className="mt-1 text-xs text-muted">{stats.streak === 1 ? 'dia seguido' : 'dias seguidos'}</p>
               </div>
-              <div className="py-2">
-                <p className="flex items-center justify-center gap-1 font-display text-lg leading-none font-semibold"><Calendar className="size-4" />{stats.month_count}</p>
-                <p className="mt-1 text-xs text-white/80">no mês</p>
+              <div className="rounded-2xl bg-soft py-2.5">
+                <p className="flex items-center justify-center gap-1 font-display text-lg leading-none font-semibold"><Calendar className="size-4 text-link" />{stats.month_count}</p>
+                <p className="mt-1 text-xs text-muted">no mês</p>
               </div>
               {stats.total_count > 0 ? (
-                <Link to="/historico-treinos" aria-label={`Ver os ${stats.total_count} treinos feitos`} className="rounded-2xl bg-white/15 py-2 ring-1 ring-white/30 transition-colors active:bg-white/25">
-                  <p className="flex items-center justify-center gap-1 font-display text-lg leading-none font-semibold"><Trophy className="size-4" />{stats.total_count}</p>
-                  <p className="mt-1 flex items-center justify-center text-xs font-semibold">
+                <Link to="/historico-treinos" aria-label={`Ver os ${stats.total_count} treinos feitos`} className="rounded-2xl bg-primary/10 py-2.5 ring-1 ring-primary/30 transition-colors active:bg-primary/20">
+                  <p className="flex items-center justify-center gap-1 font-display text-lg leading-none font-semibold"><Trophy className="size-4 text-link" />{stats.total_count}</p>
+                  <p className="mt-1 flex items-center justify-center text-xs font-semibold text-link">
                     ver todos <ChevronRight className="size-3.5" />
                   </p>
                 </Link>
               ) : (
-                <div className="py-2">
-                  <p className="flex items-center justify-center gap-1 font-display text-lg leading-none font-semibold"><Trophy className="size-4" />0</p>
-                  <p className="mt-1 text-xs text-white/80">no total</p>
+                <div className="rounded-2xl bg-soft py-2.5">
+                  <p className="flex items-center justify-center gap-1 font-display text-lg leading-none font-semibold"><Trophy className="size-4 text-link" />0</p>
+                  <p className="mt-1 text-xs text-muted">no total</p>
                 </div>
               )}
             </div>
           )}
         </div>
-        <div className="p-3">
+        <div className="px-3 pb-3">
           <button onClick={openTrain} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-bold text-white active:scale-[0.98]">
             <Zap className="size-5" /> Treinar
           </button>
