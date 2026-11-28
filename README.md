@@ -1,6 +1,6 @@
 # Dieta & Treino
 
-PWA de dieta e treino. Especificação completa em [SPEC.md](SPEC.md).
+PWA de dieta e treino. Especificação completa em [docs/specs/SPEC.md](docs/specs/SPEC.md).
 
 - `backend/` — Laravel (API REST + Sanctum)
 - `frontend/` — React + Vite + TypeScript + Tailwind + Framer Motion (PWA)

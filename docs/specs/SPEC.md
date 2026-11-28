@@ -172,7 +172,7 @@ Perfil (nome, e-mail, senha), metas, refeições, sair, excluir conta, termos e 
 │               @zxing/browser (código de barras) · dnd-kit (arrastar)
 ├── backend/    PHP 8.3 + Laravel (API REST, Sanctum para auth)
 │               MySQL 8 / MariaDB
-└── SPEC.md
+└── docs/specs/  especificações e pesquisas (SPEC.md, canetas.md) — não vão para o servidor
 ```
 
 - **Código de barras:** backend consulta a Open Food Facts e guarda o produto no banco (cache).
