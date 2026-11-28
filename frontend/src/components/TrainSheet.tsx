@@ -192,29 +192,55 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
             )}
             {!workouts && <div className="h-28 animate-pulse rounded-2xl bg-soft" />}
             {workouts && (
-              <div className="grid grid-cols-2 gap-2">
-                {ready.map((w) => (
-                  <BigTile
-                    key={w.id}
-                    badge={<span className="font-extrabold">{letter(w.name)}</span>}
-                    title={w.name}
-                    hint={`${w.items.length} ${w.items.length === 1 ? 'exercício' : 'exercícios'}${w.last_done_on === isoDate() ? ' · feito hoje' : ''}`}
-                    action={<Play className="size-3.5 fill-current" />}
-                    onClick={() => go(`/treinos/${w.id}/iniciar`)}
-                  />
-                ))}
-                {/* Ao ar livre: cronômetro e, ao finalizar, o registro já com o tempo */}
-                {(Object.keys(CARDIO) as CardioSlug[]).map((k) => (
-                  <BigTile key={k} badge={<span className="text-2xl" aria-hidden>{CARDIO[k].emoji}</span>} title={CARDIO[k].label} hint="Cronômetro" action={<Play className="size-3.5 fill-current" />} onClick={() => go(`/cardio/${k}`)} />
-                ))}
-                <BigTile badge={<Dumbbell className="size-5" />} title="Montar treino agora" hint="Escolha os exercícios na hora" action={<Play className="size-3.5 fill-current" />} onClick={() => go('/treinos/avulso/iniciar')} />
-                {ready.length === 0 && (
-                  <button onClick={() => go('/treinos')} className="flex min-h-28 flex-col items-start gap-2 rounded-2xl border-2 border-dashed border-line p-3 text-left active:scale-[0.97]">
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-soft text-link"><Plus className="size-5" /></span>
-                    <span className="block leading-tight font-bold">Montar minha ficha</span>
-                    <span className="block text-xs text-muted">Treino A, B, C…</span>
-                  </button>
-                )}
+              <div className="space-y-4">
+                {/* 1. Minha ficha: cartões cheios, o destaque principal */}
+                <div>
+                  <p className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Minha ficha</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ready.map((w) => (
+                      <BigTile
+                        key={w.id}
+                        badge={<span className="font-extrabold">{letter(w.name)}</span>}
+                        title={w.name}
+                        hint={`${w.items.length} ${w.items.length === 1 ? 'exercício' : 'exercícios'}${w.last_done_on === isoDate() ? ' · feito hoje' : ''}`}
+                        action={<Play className="size-3.5 fill-current" />}
+                        onClick={() => go(`/treinos/${w.id}/iniciar`)}
+                      />
+                    ))}
+                    {ready.length === 0 && (
+                      <button onClick={() => go('/treinos')} className="col-span-2 flex items-center gap-3 rounded-2xl border-2 border-dashed border-line p-3 text-left active:scale-[0.98]">
+                        <span className="flex size-10 items-center justify-center rounded-xl bg-soft text-link"><Plus className="size-5" /></span>
+                        <span>
+                          <span className="block leading-tight font-bold">Montar minha ficha</span>
+                          <span className="block text-xs text-muted">Treino A, B, C…</span>
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* 2. Ao ar livre: fileira compacta com contorno, só cronômetro */}
+                <div>
+                  <p className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Ao ar livre · cronômetro</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(Object.keys(CARDIO) as CardioSlug[]).map((k) => (
+                      <button key={k} onClick={() => go(`/cardio/${k}`)} className="flex flex-col items-center gap-1 rounded-2xl border border-line bg-surface py-3 active:scale-[0.96]">
+                        <span className="text-3xl" aria-hidden>{CARDIO[k].emoji}</span>
+                        <span className="text-sm font-bold">{CARDIO[k].label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 3. Montar na hora: ação secundária, linha tracejada */}
+                <button onClick={() => go('/treinos/avulso/iniciar')} className="flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-line p-3 text-left active:scale-[0.98]">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-soft text-link"><Dumbbell className="size-5" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-bold">Montar treino agora</span>
+                    <span className="block text-xs text-muted">Escolha os exercícios na hora</span>
+                  </span>
+                  <ChevronRight className="size-5 shrink-0 text-muted" />
+                </button>
               </div>
             )}
           </section>
