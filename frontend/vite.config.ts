@@ -31,6 +31,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['push-sw.js'], // lembretes: recebe o push e trata o toque/ações
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,

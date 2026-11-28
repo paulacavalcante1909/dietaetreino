@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { disablePush } from './push'
 import { api, setUnauthorizedHandler, tokenStore } from './api'
 import type { Goal, Session, User } from './types'
 
@@ -52,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login: async (email, password) => applySession(await api<Session>('/auth/login', { method: 'POST', body: { email, password } })),
     register: async (data) => applySession(await api<Session>('/auth/register', { method: 'POST', body: data })),
     logout: async () => {
+      await disablePush().catch(() => {}) // este aparelho para de receber lembretes desta conta
       await api('/auth/logout', { method: 'POST' }).catch(() => {})
       clear()
     },

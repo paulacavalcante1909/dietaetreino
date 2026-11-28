@@ -2,7 +2,7 @@ import { ask } from '../components/Dialog'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { BookOpen, ChevronRight, Dumbbell, Info, KeyRound, ListOrdered, LogOut, RefreshCw, ShieldCheck, Target, Trash2, UserRound, type LucideIcon } from 'lucide-react'
+import { Bell, BookOpen, ChevronRight, Dumbbell, Info, KeyRound, ListOrdered, LogOut, RefreshCw, ShieldCheck, Target, Trash2, UserRound, type LucideIcon } from 'lucide-react'
 import { AvatarEditor } from '../components/Avatar'
 import { Alert, Button, Card, Field, PasswordField } from '../components/ui'
 import { api, ApiError } from '../lib/api'
@@ -158,6 +158,10 @@ export function SettingsPage() {
         />
       </Group>
       <WeeklyGoalSheet open={goalOpen} onClose={() => setGoalOpen(false)} value={user?.weekly_workout_goal ?? 3} />
+
+      <Group title="Lembretes">
+        <LinkRow to="/lembretes" icon={Bell} title="Lembretes" hint="Refeições, água, treino e pesagem" />
+      </Group>
 
       <Group title="Refeições">
         <LinkRow to="/receitas" icon={BookOpen} title="Refeições completas" hint="Combinações para registrar com 1 toque" />

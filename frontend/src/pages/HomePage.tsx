@@ -6,6 +6,7 @@ import { Avatar } from '../components/Avatar'
 import { DeficitCard } from '../components/DeficitCard'
 import { FirstSteps } from '../components/FirstSteps'
 import { WelcomeTour } from '../components/WelcomeTour'
+import { RemindersPrompt } from '../components/RemindersPrompt'
 import { EntrySheet } from '../components/EntrySheet'
 import { MealCard } from '../components/MealCard'
 import { fmtAmount, groupByName, NUTRIENTS, RankBars } from '../components/NutrientBreakdown'
@@ -126,6 +127,11 @@ export function HomePage() {
               {date === isoDate() && (
                 <motion.div variants={item} className="empty:hidden">
                   <FirstSteps day={day} />
+                </motion.div>
+              )}
+              {date === isoDate() && (
+                <motion.div variants={item} className="empty:hidden">
+                  <RemindersPrompt day={day} />
                 </motion.div>
               )}
 

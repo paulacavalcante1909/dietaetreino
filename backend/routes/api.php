@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\ExerciseController;
 use App\Http\Controllers\Api\FoodController;
 use App\Http\Controllers\Api\GoalController;
 use App\Http\Controllers\Api\MealController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\RecipeController;
 use App\Http\Controllers\Api\StatsController;
@@ -27,6 +28,10 @@ Route::middleware('throttle:10,1')->group(function () {
 // Foto do check-in: acesso só por link temporário assinado (a tag <img> não envia o token)
 Route::get('/checkins/{checkin}/photo', [CheckinController::class, 'photo'])
     ->middleware('signed:relative')->name('checkins.photo');
+
+// "+250 ml" direto da notificação de água: link assinado criado pelo servidor (sem login)
+Route::post('/water/quick', [NotificationController::class, 'quickWater'])
+    ->middleware(['signed:relative', 'throttle:30,1'])->name('water.quick');
 
 // Foto de perfil: também por link assinado
 Route::get('/users/{user}/avatar', [AuthController::class, 'avatar'])
@@ -127,5 +132,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Água
     Route::post('/water', [WaterController::class, 'store']);
+    Route::get('/notifications/settings', [NotificationController::class, 'show']);
+    Route::put('/notifications/settings', [NotificationController::class, 'update']);
+    Route::post('/notifications/test', [NotificationController::class, 'test'])->middleware('throttle:6,1');
+    Route::post('/push/subscriptions', [NotificationController::class, 'subscribe']);
+    Route::delete('/push/subscriptions', [NotificationController::class, 'unsubscribe']);
     Route::delete('/water/{water}', [WaterController::class, 'destroy']);
 });

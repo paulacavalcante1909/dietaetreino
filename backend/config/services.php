@@ -14,6 +14,13 @@ return [
     |
     */
 
+    // Lembretes (Web Push). Chaves: php artisan reminders:vapid
+    'webpush' => [
+        'public_key' => env('VAPID_PUBLIC_KEY'),
+        'private_key' => env('VAPID_PRIVATE_KEY'),
+        'subject' => env('VAPID_SUBJECT', 'https://dietaetreino.agenciapaulacavalcante.com.br'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
