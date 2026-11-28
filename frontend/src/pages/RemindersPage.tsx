@@ -271,16 +271,18 @@ function TimesEditor({ times, onChange }: { times: string[]; onChange: (v: strin
   const latest = useRef(times)
   latest.current = times
 
-  // Evento nativo "change": no iPhone só dispara ao fechar o relógio (não a cada giro da roleta)
+  // iPhone: a roleta avisa "mudou" a cada giro, então só insere quando o relógio fecha (blur).
+  // Android/computador: o "change" só vem no OK, então insere na hora.
   useEffect(() => {
     const el = input.current
     if (!el) return
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
     const add = () => {
       const v = el.value
       if (v && !latest.current.includes(v)) onChange([...latest.current, v].sort())
       el.value = ''
     }
-    el.addEventListener('change', add)
+    if (!ios) el.addEventListener('change', add)
     el.addEventListener('blur', add)
     return () => {
       el.removeEventListener('change', add)
