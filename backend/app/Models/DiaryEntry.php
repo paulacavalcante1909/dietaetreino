@@ -45,6 +45,7 @@ class DiaryEntry extends Model
     {
         $per = $recipe->perServing($items);
         $grams = rtrim(rtrim(number_format($per['amount'], 1, ',', ''), '0'), ',');
+        $unit = $recipe->serving_unit === 'ml' ? 'ml' : 'g';
 
         $this->fill([
             'food_id' => null,
@@ -53,9 +54,9 @@ class DiaryEntry extends Model
             'name' => mb_substr($recipe->name.($items !== null ? ' (ajustada)' : ''), 0, 190),
             'brand' => 'Receita',
             'quantity' => $servings,
-            'unit_label' => "1 porção ({$grams} g)",
+            'unit_label' => "1 porção ({$grams} {$unit})",
             'amount' => round($per['amount'] * $servings, 1),
-            'base_unit' => 'g',
+            'base_unit' => $unit,
             'kcal' => round($per['kcal'] * $servings, 1),
             'carbs' => round($per['carbs'] * $servings, 1),
             'protein' => round($per['protein'] * $servings, 1),

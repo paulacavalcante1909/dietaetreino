@@ -10,13 +10,13 @@ class Recipe extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['name', 'servings'];
+    protected $fillable = ['name', 'servings', 'serving_size', 'serving_unit'];
 
     protected $hidden = ['user_id', 'created_at', 'deleted_at'];
 
     protected function casts(): array
     {
-        return ['servings' => 'float'];
+        return ['servings' => 'float', 'serving_size' => 'float'];
     }
 
     public function items(): HasMany
@@ -53,8 +53,13 @@ class Recipe extends Model
     public function perServing(?iterable $items = null): array
     {
         $s = $this->servings > 0 ? $this->servings : 1;
+        $per = array_map(fn ($v) => round($v / $s, 1), $this->totals($items));
+        // Porção informada (ex.: 300 ml) vale mais que a soma dos ingredientes
+        if ($this->serving_size > 0) {
+            $per['amount'] = round($this->serving_size, 1);
+        }
 
-        return array_map(fn ($v) => round($v / $s, 1), $this->totals($items));
+        return $per;
     }
 
     public function summary(): array
@@ -63,6 +68,8 @@ class Recipe extends Model
             'id' => $this->id,
             'name' => $this->name,
             'servings' => $this->servings,
+            'serving_size' => $this->serving_size,
+            'serving_unit' => $this->serving_unit ?? 'g',
             'items_count' => $this->items->count(),
             'per_serving' => $this->perServing(),
             'updated_at' => $this->updated_at,

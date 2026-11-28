@@ -17,6 +17,8 @@ export function RecipeEditorPage() {
 
   const [name, setName] = useState('')
   const [servings, setServings] = useState('1')
+  const [servingSize, setServingSize] = useState('') // vazio = soma dos ingredientes
+  const [servingUnit, setServingUnit] = useState<'g' | 'ml'>('g')
   const [items, setItems] = useState<RecipeItem[]>([])
   const [loading, setLoading] = useState(!!id)
   const [saving, setSaving] = useState(false)
@@ -30,6 +32,8 @@ export function RecipeEditorPage() {
     api<{ recipe: RecipeDetail }>(`/recipes/${id}`).then(({ recipe }) => {
       setName(recipe.name)
       setServings(fmtQty(recipe.servings))
+      setServingSize(recipe.serving_size ? fmtQty(recipe.serving_size) : '')
+      setServingUnit(recipe.serving_unit ?? 'g')
       setItems(recipe.items)
       setLoading(false)
     })
@@ -46,6 +50,8 @@ export function RecipeEditorPage() {
       const body = {
         name: name.trim(),
         servings: num(servings),
+        serving_size: num(servingSize) > 0 ? num(servingSize) : null,
+        serving_unit: servingUnit,
         items: items.map((i) => ({ food_id: i.food_id, portion_id: i.portion_id, quantity: i.quantity })),
       }
       await api(id ? `/recipes/${id}` : '/recipes', { method: id ? 'PUT' : 'POST', body })
@@ -87,8 +93,32 @@ export function RecipeEditorPage() {
           <Field label="Rende" name="servings" suffix={s === 1 ? 'porção' : 'porções'} inputMode="decimal" value={servings} onChange={(e) => setServings(e.target.value.replace(/[^\d.,]/g, ''))} error={error?.field('servings')} />
         </div>
 
+        {/* Tamanho da porção: g ou ml (ex.: vitamina = 300 ml) */}
+        <div>
+          <div className="flex items-end gap-3">
+            <Field
+              label="Cada porção tem"
+              name="serving_size"
+              inputMode="decimal"
+              className="flex-1"
+              placeholder={totals.amount > 0 ? `${fmt(totals.amount / s)} (soma)` : 'ex.: 300'}
+              value={servingSize}
+              onChange={(e) => setServingSize(e.target.value.replace(/[^\d.,]/g, ''))}
+              error={error?.field('serving_size')}
+            />
+            <div className="flex h-12 w-32 rounded-2xl bg-soft p-1" role="radiogroup" aria-label="Unidade da porção">
+              {(['g', 'ml'] as const).map((u) => (
+                <button key={u} type="button" role="radio" aria-checked={servingUnit === u} onClick={() => setServingUnit(u)} className={`flex-1 rounded-xl text-sm font-semibold transition-colors ${servingUnit === u ? 'bg-primary text-white' : 'text-muted'}`}>
+                  {u}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="mt-1.5 text-xs text-muted">Use ml para bebidas, como vitaminas e sucos.</p>
+        </div>
+
         <Card className="!p-4">
-          <p className="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">Por porção</p>
+          <p className="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">Por porção{(num(servingSize) > 0 || totals.amount > 0) && ` · ${fmt(num(servingSize) > 0 ? num(servingSize) : totals.amount / s)} ${servingUnit}`}</p>
           <div className="grid grid-cols-6 text-center">
             <Mini label="kcal" value={Math.round(per.kcal)} className="text-link" />
             <Mini label="carb" value={per.carbs} className="text-lavender" />

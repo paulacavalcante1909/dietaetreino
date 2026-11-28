@@ -18,7 +18,7 @@ import { api, ApiError } from '../lib/api'
 import { isoDate } from '../lib/date'
 import { mealForNow } from '../lib/meals'
 import { entryBody, foodPlateItem, plateKcal, plateName, plateQtyLabel, type PlateItem } from '../lib/plate'
-import type { DayData, Entry, FoodDetail, Meal, RecipeSummary } from '../lib/types'
+import type { DayData, Entry, FoodDetail, Meal, RecipeDetail, RecipeSummary } from '../lib/types'
 import { useBottomInset } from '../lib/viewport'
 
 /**
@@ -58,6 +58,7 @@ export function AddFoodPage() {
   // Prato: o que vai entrar na refeição (registrado tudo junto)
   const [plate, setPlate] = useState<PlateItem[]>([])
   const [plateOpen, setPlateOpen] = useState(false)
+  const [saveAsRecipe, setSaveAsRecipe] = useState(false) // ao registrar, também salva como refeição completa
   const [registering, setRegistering] = useState(false)
   // Toque num item do prato: reabre a ficha para trocar a quantidade
   const [replacing, setReplacing] = useState<string | null>(null)
@@ -119,18 +120,41 @@ export function AddFoodPage() {
     else setRecipe(i.recipe)
   }
 
-  // Salvar o prato como refeição completa (só alimentos; para repetir com 1 toque)
-  const savePlate = async (items: PlateItem[]) => {
-    const foods = items.filter((i): i is Extract<PlateItem, { kind: 'food' }> => i.kind === 'food')
-    const name = await askText({
+  const plateFoods = plate.length // tudo do prato entra na refeição completa
+
+  const askPlateName = () =>
+    askText({
       title: 'Salvar como refeição completa',
       text: 'Na próxima vez, registre tudo com um toque.',
       input: { label: 'Nome', value: `${mealName} de sempre`, maxLength: 120 },
       confirmLabel: 'Salvar',
     })
+
+  // Corpo da refeição completa: alimentos do prato + ingredientes das refeições completas
+  // que estão nele, na proporção usada (ex.: 1,5 porção da vitamina = 1,5× os ingredientes)
+  const recipeBody = async (name: string, items: PlateItem[]) => {
+    const rows: { food_id: number; portion_id: number | null; quantity: number }[] = []
+    let allMl = true
+    for (const i of items) {
+      if (i.kind === 'food') {
+        rows.push({ food_id: i.food.id, quantity: i.quantity, portion_id: i.portion_id })
+        if (i.food.base_unit !== 'ml') allMl = false
+        continue
+      }
+      if (i.recipe.serving_unit !== 'ml') allMl = false
+      const ingredients = i.items ?? (await api<{ recipe: RecipeDetail }>(`/recipes/${i.recipe.id}`)).recipe.items
+      const scale = i.servings / (i.recipe.servings > 0 ? i.recipe.servings : 1)
+      for (const g of ingredients) rows.push({ food_id: g.food_id, portion_id: g.portion_id, quantity: Math.round(g.quantity * scale * 100) / 100 })
+    }
+    return { name, servings: 1, serving_unit: allMl ? 'ml' : 'g', items: rows }
+  }
+
+  // Salvar o prato como refeição completa (só alimentos; para repetir com 1 toque)
+  const savePlate = async (items: PlateItem[]) => {
+    const name = await askPlateName()
     if (!name) return
     try {
-      await api('/recipes', { method: 'POST', body: { name, servings: 1, items: foods.map((i) => ({ food_id: i.food.id, quantity: i.quantity, portion_id: i.portion_id })) } })
+      await api('/recipes', { method: 'POST', body: await recipeBody(name, items) })
       toast({ text: `“${name}” salva em Refeições completas ✓` })
     } catch (e) {
       toast({ text: (e as ApiError).message })
@@ -140,6 +164,10 @@ export function AddFoodPage() {
   // Registrar: grava tudo, volta para a tela inicial e oferece desfazer
   const registerPlate = async () => {
     const items = plate
+    const willSave = saveAsRecipe && plateFoods > 0
+    // Nome antes de gravar: se cancelar, nada é registrado e o prato continua aqui
+    const recipeName = willSave ? await askPlateName() : null
+    if (willSave && !recipeName) return
     setRegistering(true)
     const entries: Entry[] = []
     try {
@@ -148,9 +176,19 @@ export function AddFoodPage() {
         entries.push(r.entry)
       }
       navigator.vibrate?.(30)
-      const canSave = items.filter((i) => i.kind === 'food').length >= 2 && repeatedPlate(items)
+      let saved = false
+      if (recipeName) {
+        try {
+          await api('/recipes', { method: 'POST', body: await recipeBody(recipeName, items) })
+          saved = true
+        } catch {
+          // o registro já foi feito; avisa no toast
+        }
+      }
+      const canSave = !willSave && items.filter((i) => i.kind === 'food').length >= 2 && repeatedPlate(items)
+      const registered = `${entries.length === 1 ? '1 item registrado' : `${entries.length} itens registrados`} no ${mealName.toLowerCase()}`
       toast({
-        text: `${entries.length === 1 ? '1 item registrado' : `${entries.length} itens registrados`} no ${mealName.toLowerCase()} ✓`,
+        text: recipeName ? (saved ? `${registered} e “${recipeName}” salva em Refeições completas ✓` : `${registered} ✓ (não deu para salvar a refeição completa)`) : `${registered} ✓`,
         actions: [
           {
             label: 'Desfazer',
@@ -296,8 +334,8 @@ export function AddFoodPage() {
               <AnimatePresence initial={false}>
                 {plateOpen && (
                   <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
-                    <div className="max-h-[50dvh] overflow-y-auto overscroll-contain px-5 pt-4">
-                      <div className="mb-1 flex items-center justify-between">
+                    <div className="max-h-[50dvh] overflow-y-auto overscroll-contain border-b border-line px-5 pt-5 pb-4">
+                      <div className="mb-2 flex items-center justify-between">
                         <p className="text-xs font-bold tracking-wider text-muted uppercase">No prato do {mealName.toLowerCase()}</p>
                         <button
                           onClick={() => {
@@ -329,6 +367,27 @@ export function AddFoodPage() {
                           </li>
                         ))}
                       </ul>
+                      {/* Também guardar como refeição completa (o nome é pedido ao registrar) */}
+                      {plateFoods > 0 && (
+                        <div className="mt-3 flex items-center justify-between gap-4 rounded-2xl bg-soft/70 px-4 py-3.5">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold">Salvar como refeição completa</p>
+                            <p className="mt-0.5 text-xs text-muted">
+                              Repita tudo com um toque depois
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={saveAsRecipe}
+                            aria-label="Salvar como refeição completa"
+                            onClick={() => setSaveAsRecipe((v) => !v)}
+                            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${saveAsRecipe ? 'bg-primary' : 'bg-line'}`}
+                          >
+                            <motion.span layout transition={{ type: 'spring', stiffness: 600, damping: 35 }} className={`absolute top-1 size-5 rounded-full bg-white shadow ${saveAsRecipe ? 'right-1' : 'left-1'}`} />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </motion.div>
                 )}
@@ -342,7 +401,7 @@ export function AddFoodPage() {
                     <span className="block truncate text-sm font-semibold">
                       {plate.length} {plate.length === 1 ? 'item' : 'itens'} · {fmtKcal(plateKcalTotal)} kcal
                     </span>
-                    <span className="block truncate text-xs text-muted">{plateOpen ? 'Toque para recolher' : 'Toque para ver o prato'}</span>
+                    <span className="block truncate text-xs text-muted">{saveAsRecipe && plateFoods > 0 ? 'E salva como refeição completa' : plateOpen ? 'Toque para recolher' : 'Toque para ver o prato'}</span>
                   </span>
                 </button>
                 <button onClick={registerPlate} disabled={registering} className="h-11 shrink-0 rounded-xl bg-primary px-5 font-semibold text-white active:scale-95 disabled:opacity-60">

@@ -80,6 +80,8 @@ export interface RecipeSummary {
   id: number
   name: string
   servings: number
+  serving_size: number | null // porção informada (g ou ml); null = soma dos ingredientes
+  serving_unit: 'g' | 'ml'
   items_count: number
   per_serving: Nutrients & { amount: number }
   used_rank?: number // Recentes: ordem de uso

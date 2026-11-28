@@ -61,6 +61,41 @@ class EntryControllerTest extends TestCase
             ->assertJsonPath('entry.fiber', 7); // (5,4 + 8,5) / 2 porções = 6,95 → 7,0
     }
 
+    public function test_recipe_with_serving_in_ml_logs_the_serving_size_in_ml(): void
+    {
+        $user = User::factory()->create();
+        $recipe = $this->actingAs($user)->postJson('/api/recipes', [
+            'name' => 'Vitamina de banana',
+            'servings' => 1,
+            'serving_size' => 300,
+            'serving_unit' => 'ml',
+            'items' => [['food_id' => $this->food(fiberPer100g: 2)->id, 'quantity' => 100]],
+        ])
+            ->assertCreated()
+            ->assertJsonPath('recipe.serving_unit', 'ml')
+            ->assertJsonPath('recipe.per_serving.amount', 300)
+            ->json('recipe');
+
+        $this->actingAs($user)->postJson('/api/entries', [
+            'date' => '2026-11-25', 'meal_id' => $user->meals()->value('id'), 'recipe_id' => $recipe['id'], 'quantity' => 1.5,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('entry.unit_label', '1 porção (300 ml)')
+            ->assertJsonPath('entry.base_unit', 'ml')
+            ->assertJsonPath('entry.amount', 450)
+            ->assertJsonPath('entry.kcal', 150);
+    }
+
+    public function test_recipe_serving_unit_must_be_grams_or_milliliters(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson('/api/recipes', [
+            'name' => 'Teste', 'servings' => 1, 'serving_unit' => 'kg',
+            'items' => [['food_id' => $this->food(fiberPer100g: null)->id, 'quantity' => 100]],
+        ])->assertJsonValidationErrors('serving_unit');
+    }
+
     private function food(?float $fiberPer100g): Food
     {
         return Food::forceCreate([

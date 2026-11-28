@@ -61,7 +61,8 @@ export function RecipeSheet({ recipe, onClose, onConfirm, onEdit, confirmLabel =
   const per = useMemo(() => {
     const s = detail && detail.servings > 0 ? detail.servings : 1
     const t = sumItems(items)
-    return { kcal: t.kcal / s, carbs: t.carbs / s, protein: t.protein / s, fat: t.fat / s, sodium: t.sodium / s, fiber: t.fiber / s, amount: t.amount / s }
+    const amount = detail?.serving_size ? detail.serving_size : t.amount / s // porção informada (ex.: 300 ml) vale mais
+    return { kcal: t.kcal / s, carbs: t.carbs / s, protein: t.protein / s, fat: t.fat / s, sodium: t.sodium / s, fiber: t.fiber / s, amount }
   }, [items, detail])
 
   if (!recipe) return <Sheet open={false} onClose={onClose}>{null}</Sheet>
@@ -69,7 +70,7 @@ export function RecipeSheet({ recipe, onClose, onConfirm, onEdit, confirmLabel =
   const p = detail ? per : recipe.per_serving
   const asFood: FoodLite = {
     id: 0, user_id: 1, source: 'manual', name: recipe.name, brand: null,
-    base_qty: p.amount || 1, base_unit: 'g', kcal: p.kcal, carbs: p.carbs, protein: p.protein, fat: p.fat, sodium: p.sodium, fiber: p.fiber,
+    base_qty: p.amount || 1, base_unit: recipe.serving_unit ?? 'g', kcal: p.kcal, carbs: p.carbs, protein: p.protein, fat: p.fat, sodium: p.sodium, fiber: p.fiber,
   }
 
   const confirm = async () => {
@@ -77,7 +78,9 @@ export function RecipeSheet({ recipe, onClose, onConfirm, onEdit, confirmLabel =
     setError(null)
     try {
       const adjusted = changed ? items.map((i) => ({ food_id: i.food_id, portion_id: i.portion_id, quantity: i.quantity })) : null
-      await onConfirm(num(value.quantity), adjusted)
+      // Em g/ml vira nº de porções (ex.: 450 ml de uma porção de 300 ml = 1,5)
+      const servings = value.portionId === -1 ? num(value.quantity) : Math.round((num(value.quantity) / (p.amount || 1)) * 100) / 100
+      await onConfirm(servings, adjusted)
     } catch (e) {
       setError(e as ApiError)
     } finally {
@@ -103,8 +106,7 @@ export function RecipeSheet({ recipe, onClose, onConfirm, onEdit, confirmLabel =
             food={asFood}
             portions={[{ id: -1, label: '1 porção', qty: p.amount || 1 }]}
             value={value}
-            onChange={(v) => setValue({ ...v, portionId: -1 })}
-            hideGrams
+            onChange={setValue}
           />
 
           {/* Ajustar ingredientes só para hoje */}

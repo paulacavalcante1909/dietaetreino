@@ -39,7 +39,7 @@ class RecipeController extends Controller
     {
         $data = $this->validated($request);
         $recipe = DB::transaction(function () use ($request, $data) {
-            $recipe = new Recipe(['name' => $data['name'], 'servings' => $data['servings']]);
+            $recipe = new Recipe($this->fields($data));
             $recipe->user_id = $request->user()->id;
             $recipe->save();
             $this->syncItems($request, $recipe, $data['items']);
@@ -55,7 +55,7 @@ class RecipeController extends Controller
         $this->own($request, $recipe);
         $data = $this->validated($request);
         DB::transaction(function () use ($request, $recipe, $data) {
-            $recipe->update(['name' => $data['name'], 'servings' => $data['servings']]);
+            $recipe->update($this->fields($data));
             $this->syncItems($request, $recipe, $data['items']);
         });
 
@@ -112,11 +112,23 @@ class RecipeController extends Controller
         ];
     }
 
+    private function fields(array $data): array
+    {
+        return [
+            'name' => $data['name'],
+            'servings' => $data['servings'],
+            'serving_size' => $data['serving_size'] ?? null,
+            'serving_unit' => $data['serving_unit'] ?? 'g',
+        ];
+    }
+
     private function validated(Request $request): array
     {
         return $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'servings' => ['required', 'numeric', 'gt:0', 'max:100'],
+            'serving_size' => ['nullable', 'numeric', 'gt:0', 'max:10000'],
+            'serving_unit' => ['sometimes', 'in:g,ml'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.food_id' => ['required', 'integer'],
             'items.*.portion_id' => ['nullable', 'integer'],
