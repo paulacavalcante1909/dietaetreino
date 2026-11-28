@@ -93,10 +93,10 @@ export function TrainingPage() {
     }
   }
 
-  const removePhoto = async () => {
-    if (!(await ask({ title: 'Remover a foto?', text: 'O treino continua registrado.', confirmLabel: 'Remover foto', danger: true }))) return
-    await sendCheckin({ remove_photo: '1' }).catch(() => {})
-    toast({ text: 'Foto removida' })
+  // Pelo Editar: troca (blob) ou remove (null) a foto
+  const changePhoto = async (photo: Blob | null) => {
+    if (photo) await sendCheckin({}, photo)
+    else await sendCheckin({ remove_photo: '1' })
   }
 
   const saveNote = async () => {
@@ -148,17 +148,14 @@ export function TrainingPage() {
       </div>
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
 
-      {/* Foto: fica fora da imagem para não cobrir o mascote */}
-      <div className="mt-3 flex gap-2">
-        <Button variant="ghost" onClick={() => input.current?.click()} loading={uploading}>
-          <Camera className="size-5" /> {photoUrl ? 'Trocar foto' : 'Adicionar foto'}
-        </Button>
-        {photoUrl && (
-          <button onClick={removePhoto} aria-label="Remover foto" className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-soft text-muted active:scale-95">
-            <Trash2 className="size-5" />
-          </button>
-        )}
-      </div>
+      {/* Sem foto: atalho para pôr uma (trocar/remover ficam em Editar) */}
+      {!photoUrl && (
+        <div className="mt-3">
+          <Button variant="ghost" onClick={() => input.current?.click()} loading={uploading}>
+            <Camera className="size-5" /> Adicionar foto
+          </Button>
+        </div>
+      )}
 
       {ios ? (
         /* iPhone: salvar na galeria só pela folha de compartilhar ("Salvar Imagem") */
@@ -217,6 +214,8 @@ export function TrainingPage() {
         session={session}
         open={editing}
         onClose={() => setEditing(false)}
+        photoUrl={photoUrl}
+        onPhoto={changePhoto}
         onSaved={(s) => {
           setSession((old) => ({ ...s, checkin: s.checkin ?? old?.checkin ?? null }))
           notifyChanged()

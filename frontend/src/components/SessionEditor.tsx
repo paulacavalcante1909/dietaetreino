@@ -1,8 +1,9 @@
 import { useBottomInset } from '../lib/viewport'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Camera, Check, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../lib/api'
+import { compressImage } from '../lib/image'
 import type { Exercise, SessionExercise, WorkoutSessionData } from '../lib/types'
 import { isTimed, prescription } from '../lib/workout'
 import { ExercisePicker } from './ExercisePicker'
@@ -23,7 +24,15 @@ const bodyOf = (name: string, minutes: number, rows: SessionExercise[]) => ({
  * Corrigir um treino já finalizado: nome, duração, séries feitas, tempo e km do cardio,
  * tirar ou incluir exercícios. O gasto estimado é recalculado. Dá para desfazer.
  */
-export function SessionEditor({ session, open, onClose, onSaved }: { session: WorkoutSessionData; open: boolean; onClose: () => void; onSaved: (s: WorkoutSessionData) => void }) {
+export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPhoto }: {
+  session: WorkoutSessionData
+  open: boolean
+  onClose: () => void
+  onSaved: (s: WorkoutSessionData) => void
+  /** Foto atual do treino e como trocar/remover (null = remover) */
+  photoUrl?: string | null
+  onPhoto?: (photo: Blob | null) => Promise<void>
+}) {
   const toast = useToast()
   const [name, setName] = useState(session.workout_name)
   const [minutes, setMinutes] = useState(String(Math.max(1, Math.round(session.duration_seconds / 60))))
@@ -33,6 +42,11 @@ export function SessionEditor({ session, open, onClose, onSaved }: { session: Wo
   const [saving, setSaving] = useState(false)
   const bottomInset = useBottomInset()
   const [error, setError] = useState<ApiError | null>(null)
+  // Foto: só é enviada ao salvar (undefined = sem mudança, null = remover)
+  const [newPhoto, setNewPhoto] = useState<Blob | null | undefined>(undefined)
+  const [preview, setPreview] = useState<string | null>(null)
+  const photoInput = useRef<HTMLInputElement>(null)
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
 
   useEffect(() => {
     if (!open) return
@@ -40,7 +54,17 @@ export function SessionEditor({ session, open, onClose, onSaved }: { session: Wo
     setMinutes(String(Math.max(1, Math.round(session.duration_seconds / 60))))
     setRows(session.exercises.map((e, i) => ({ ...e, key: `${i}-${e.name}` })))
     setError(null)
+    setNewPhoto(undefined)
+    setPreview(null)
   }, [open, session])
+
+  const pickPhoto = async (file: File) => {
+    const blob = await compressImage(file)
+    setNewPhoto(blob)
+    setPreview(URL.createObjectURL(blob))
+    if (photoInput.current) photoInput.current.value = ''
+  }
+  const shownPhoto = newPhoto === null ? null : (preview ?? photoUrl ?? null)
 
   const update = (i: number, patch: Partial<Row>) => setRows((l) => l.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   const min = Math.max(1, Math.min(360, Number(minutes) || 1))
@@ -52,6 +76,7 @@ export function SessionEditor({ session, open, onClose, onSaved }: { session: Wo
     try {
       const r = await api<{ session: WorkoutSessionData }>(`/workout-sessions/${session.id}`, { method: 'PUT', body: bodyOf(name.trim() || session.workout_name, min, rows) })
       onSaved(r.session)
+      if (newPhoto !== undefined && onPhoto) await onPhoto(newPhoto).catch(() => toast({ text: 'Não foi possível salvar a foto.' }))
       onClose()
       toast({
         text: 'Treino atualizado ✓',
@@ -78,6 +103,29 @@ export function SessionEditor({ session, open, onClose, onSaved }: { session: Wo
             </header>
 
             {error && <div className="mb-3"><Alert>{error.message}</Alert></div>}
+
+            {/* Foto do treino: trocar ou remover aqui (não na tela do treino) */}
+            {onPhoto && (
+              <div className="mb-5 flex items-center gap-3 rounded-2xl bg-soft p-2 pr-3">
+                <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && pickPhoto(e.target.files[0])} />
+                {shownPhoto ? (
+                  <img src={shownPhoto} alt="Foto do treino" className="size-16 shrink-0 rounded-xl object-cover" />
+                ) : (
+                  <span className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-surface text-muted"><Camera className="size-6" /></span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">Foto do treino</p>
+                  {shownPhoto && (
+                    <button onClick={() => { setNewPhoto(null); setPreview(null) }} className="text-xs font-medium text-muted underline-offset-2 hover:underline">
+                      Remover foto
+                    </button>
+                  )}
+                </div>
+                <button onClick={() => photoInput.current?.click()} className="h-10 shrink-0 rounded-xl bg-surface px-3 text-sm font-semibold text-link active:scale-95">
+                  {shownPhoto ? 'Trocar' : 'Adicionar'}
+                </button>
+              </div>
+            )}
 
             <div className="mb-5 grid grid-cols-3 gap-3">
               <Field className="col-span-2" label="Nome" name="workout_name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
