@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Bell, BellOff, Droplet, Dumbbell, Moon, Scale, Share, UtensilsCrossed, X } from 'lucide-react'
+import { Bell, BellOff, ChevronRight, Droplet, Dumbbell, Moon, Plus, Scale, Share, UtensilsCrossed, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useToast } from '../components/Toast'
@@ -84,15 +84,6 @@ export function RemindersPage() {
     toast({ text: 'Lembretes desligados neste aparelho' })
   }
 
-  const test = async () => {
-    try {
-      await api('/notifications/test', { method: 'POST' })
-      toast({ text: 'Enviada! Deve chegar em alguns segundos.' })
-    } catch (e) {
-      toast({ text: (e as ApiError).message })
-    }
-  }
-
   if (!s || !state) return <Spinner />
   const on = state === 'on'
 
@@ -126,10 +117,9 @@ export function RemindersPage() {
           ) : state === 'denied' ? (
             <p className="rounded-2xl bg-soft p-3 text-sm">As notificações estão bloqueadas para o app. Libere nas configurações do celular (Notificações → Dieta & Treino) e volte aqui.</p>
           ) : on ? (
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="ghost" onClick={test}>Testar</Button>
-              <Button variant="ghost" onClick={disable} loading={busy}>Desligar</Button>
-            </div>
+            <Button variant="ghost" onClick={disable} loading={busy}>
+              <BellOff className="size-5" /> Desligar neste aparelho
+            </Button>
           ) : (
             <Button onClick={enable} loading={busy} disabled={!available}>
               <Bell className="size-5" /> Ativar lembretes
@@ -140,41 +130,50 @@ export function RemindersPage() {
 
       <div className={`space-y-5 transition-opacity ${on ? '' : 'pointer-events-none opacity-50'}`} aria-disabled={!on}>
         <Section icon={<UtensilsCrossed className="size-4" />} title="Refeições">
-          <ToggleRow label="Antes de cada refeição" hint={`Usa os horários de Refeições do dia · ${s.meals_lead} min antes`} value={s.meals} onChange={(v) => set('meals', v)}>
-            <Chips options={[5, 10, 15, 30]} value={s.meals_lead} onChange={(v) => set('meals_lead', v)} suffix=" min antes" />
-            <Link to="/refeicoes" className="block pt-1 text-xs font-semibold text-link">Ver horários das refeições</Link>
+          <ToggleRow label="Antes de cada refeição" hint="Usa os horários de Refeições do dia" value={s.meals} onChange={(v) => set('meals', v)}>
+            <SubRow label="Avisar">
+              <Segmented options={[5, 10, 15, 30]} value={s.meals_lead} onChange={(v) => set('meals_lead', v)} format={(n) => `${n} min`} />
+            </SubRow>
+            <Link to="/refeicoes" className="flex items-center justify-between rounded-xl bg-surface px-3 py-2.5 text-sm font-semibold text-link active:scale-[0.98]">
+              Horários das refeições <ChevronRight className="size-4" />
+            </Link>
           </ToggleRow>
           <ToggleRow label="Refeição esquecida" hint="1 h depois do horário, se nada foi registrado" value={s.missed_meal} onChange={(v) => set('missed_meal', v)} />
         </Section>
 
         <Section icon={<Droplet className="size-4" />} title="Água">
           <ToggleRow label="Lembrar de beber água" hint="Só se estiver atrás da meta naquele horário" value={s.water} onChange={(v) => set('water', v)}>
+            <p className="text-xs font-semibold text-muted">Confiro sua água nestes horários</p>
             <TimesEditor times={s.water_times} onChange={(v) => set('water_times', v)} />
           </ToggleRow>
         </Section>
 
         <Section icon={<Dumbbell className="size-4" />} title="Treino">
           <ToggleRow label="Hora do treino" hint="Todos os dias, se ainda não treinou" value={s.workout} onChange={(v) => set('workout', v)}>
-            <div className="flex items-center gap-2">
-              <TimeInput value={s.workout_time ?? '18:30'} onChange={(v) => set('workout_time', v)} label="Horário do treino" />
-              <Chips options={[0, 10, 30]} value={s.workout_lead} onChange={(v) => set('workout_lead', v)} format={(n) => (n === 0 ? 'na hora' : `${n} min antes`)} />
-            </div>
+            <SubRow label="Horário do treino">
+              <TimeInput value={s.workout_time ?? '18:30'} onChange={(v) => set('workout_time', v)} label="Horário do treino" big />
+            </SubRow>
+            <SubRow label="Avisar">
+              <Segmented options={[0, 10, 30]} value={s.workout_lead} onChange={(v) => set('workout_lead', v)} format={(n) => (n === 0 ? 'Na hora' : `${n} min antes`)} />
+            </SubRow>
           </ToggleRow>
           <ToggleRow label="Treino em risco" hint="Sábado, se faltam treinos para a meta · 20h, se a sequência vai quebrar" value={s.workout_risk} onChange={(v) => set('workout_risk', v)} />
         </Section>
 
         <Section icon={<Scale className="size-4" />} title="Peso e resumo">
           <ToggleRow label="Pesagem semanal" hint={`Toda ${WEEKDAY_NAMES[s.weigh_day]} às ${s.weigh_time}`} value={s.weigh_in} onChange={(v) => set('weigh_in', v)}>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex gap-1">
+            <SubRow label="Dia">
+              <div className="grid grid-cols-7 gap-1 rounded-xl bg-surface p-1">
                 {WEEKDAYS.map((d, i) => (
-                  <button key={i} onClick={() => set('weigh_day', i)} aria-pressed={s.weigh_day === i} aria-label={WEEKDAY_NAMES[i]} className={`size-8 rounded-full text-xs font-bold ${s.weigh_day === i ? 'bg-primary text-white' : 'bg-surface text-muted'}`}>
+                  <button key={i} onClick={() => set('weigh_day', i)} aria-pressed={s.weigh_day === i} aria-label={WEEKDAY_NAMES[i]} className={`h-8 rounded-lg text-xs font-bold transition-colors ${s.weigh_day === i ? 'bg-primary text-white' : 'text-muted'}`}>
                     {d}
                   </button>
                 ))}
               </div>
-              <TimeInput value={s.weigh_time} onChange={(v) => set('weigh_time', v)} label="Horário da pesagem" />
-            </div>
+            </SubRow>
+            <SubRow label="Horário">
+              <TimeInput value={s.weigh_time} onChange={(v) => set('weigh_time', v)} label="Horário da pesagem" big />
+            </SubRow>
           </ToggleRow>
           <ToggleRow label="Resumo da noite" hint="21h: calorias e proteína do dia" value={s.night_summary} onChange={(v) => set('night_summary', v)} />
         </Section>
@@ -185,20 +184,10 @@ export function RemindersPage() {
               <span className="block text-sm font-semibold">Não perturbe</span>
               <span className="block text-xs text-muted">Nada chega nesse intervalo</span>
             </span>
-            <span className="flex items-center gap-1.5 text-sm text-muted">
-              <TimeInput value={s.quiet_start} onChange={(v) => set('quiet_start', v)} label="Início do não perturbe" /> às
-              <TimeInput value={s.quiet_end} onChange={(v) => set('quiet_end', v)} label="Fim do não perturbe" />
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-3 px-4 py-3">
-            <span>
-              <span className="block text-sm font-semibold">Máximo por dia</span>
-              <span className="block text-xs text-muted">Treino e refeições têm prioridade</span>
-            </span>
-            <span className="flex items-center gap-2">
-              <button onClick={() => set('daily_limit', Math.max(1, s.daily_limit - 1))} aria-label="Menos um" className="flex size-9 items-center justify-center rounded-full bg-surface text-lg text-link">−</button>
-              <span className="w-6 text-center font-bold">{s.daily_limit}</span>
-              <button onClick={() => set('daily_limit', Math.min(12, s.daily_limit + 1))} aria-label="Mais um" className="flex size-9 items-center justify-center rounded-full bg-surface text-lg text-link">+</button>
+            <span className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm text-muted">
+              <TimeInput value={s.quiet_start} onChange={(v) => set('quiet_start', v)} label="Início do não perturbe" big />
+              até
+              <TimeInput value={s.quiet_end} onChange={(v) => set('quiet_end', v)} label="Fim do não perturbe" big />
             </span>
           </div>
         </Section>
@@ -236,60 +225,84 @@ function ToggleRow({ label, hint, value, onChange, children }: { label: string; 
           <motion.span layout transition={{ type: 'spring', stiffness: 600, damping: 35 }} className={`absolute top-1 size-5 rounded-full bg-white shadow ${value ? 'right-1' : 'left-1'}`} />
         </button>
       </div>
-      {value && children && <div className="mt-3 space-y-2">{children}</div>}
+      {value && children && <div className="mt-3 space-y-3 border-t border-line/60 pt-3">{children}</div>}
     </div>
   )
 }
 
-function Chips({ options, value, onChange, suffix = '', format }: { options: number[]; value: number; onChange: (v: number) => void; suffix?: string; format?: (n: number) => string }) {
+/** Subitem dentro de um lembrete ligado: rótulo pequeno em cima, controle embaixo */
+function SubRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div>
+      <p className="mb-1.5 text-xs font-semibold text-muted">{label}</p>
+      {children}
+    </div>
+  )
+}
+
+/** Seletor de uma opção (largura toda, como abas) */
+function Segmented({ options, value, onChange, format }: { options: number[]; value: number; onChange: (v: number) => void; format: (n: number) => string }) {
+  return (
+    <div className="flex gap-1 rounded-xl bg-surface p-1" role="radiogroup">
       {options.map((n) => (
-        <button key={n} onClick={() => onChange(n)} aria-pressed={value === n} className={`h-8 rounded-full px-3 text-xs font-semibold ${value === n ? 'bg-primary text-white' : 'bg-surface text-muted'}`}>
-          {format ? format(n) : `${n}${suffix}`}
+        <button key={n} role="radio" aria-checked={value === n} onClick={() => onChange(n)} className={`h-9 flex-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${value === n ? 'bg-primary text-white' : 'text-muted'}`}>
+          {format(n)}
         </button>
       ))}
     </div>
   )
 }
 
-function TimeInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+function TimeInput({ value, onChange, label, big }: { value: string; onChange: (v: string) => void; label: string; big?: boolean }) {
   return (
     <input
       type="time"
       aria-label={label}
       value={value}
       onChange={(e) => e.target.value && onChange(e.target.value)}
-      className="h-9 w-28 rounded-xl bg-surface px-2 text-sm font-semibold text-ink outline-none focus:ring-2 focus:ring-orchid/40"
+      className={`rounded-xl bg-surface px-3 font-semibold text-ink outline-none focus:ring-2 focus:ring-orchid/40 ${big ? 'h-11 w-full text-base' : 'h-9 w-28 text-sm'}`}
     />
   )
 }
 
-/** Horários da água: tirar (×) ou adicionar */
+/** Horários da água: tirar (×) ou "+ Horário" (abre um campo de hora com Adicionar/Cancelar) */
 function TimesEditor({ times, onChange }: { times: string[]; onChange: (v: string[]) => void }) {
-  const [adding, setAdding] = useState('')
+  const [adding, setAdding] = useState<string | null>(null)
+  // Sugestão: 2 h depois do último horário (ou 10:00)
+  const suggest = () => {
+    const last = times[times.length - 1]
+    if (!last) return '10:00'
+    const h = Math.min(23, Number(last.slice(0, 2)) + 2)
+    return `${String(h).padStart(2, '0')}:${last.slice(3, 5)}`
+  }
+  const confirm = () => {
+    if (adding && !times.includes(adding)) onChange([...times, adding].sort())
+    setAdding(null)
+  }
+
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {times.map((t) => (
-        <span key={t} className="flex h-8 items-center gap-1 rounded-full bg-surface pr-1 pl-3 text-xs font-semibold">
-          {t}
-          <button onClick={() => onChange(times.filter((x) => x !== t))} aria-label={`Tirar ${t}`} disabled={times.length === 1} className="flex size-6 items-center justify-center rounded-full text-muted disabled:opacity-30">
-            <X className="size-3.5" />
+    <div className="space-y-2">
+      <div className="grid grid-cols-4 gap-1.5">
+        {times.map((t) => (
+          <span key={t} className="flex h-9 items-center justify-between rounded-xl bg-surface pl-2.5 text-sm font-semibold">
+            {t}
+            <button onClick={() => onChange(times.filter((x) => x !== t))} aria-label={`Tirar ${t}`} disabled={times.length === 1} className="flex size-8 items-center justify-center text-muted disabled:opacity-30">
+              <X className="size-3.5" />
+            </button>
+          </span>
+        ))}
+        {times.length < 8 && adding === null && (
+          <button onClick={() => setAdding(suggest())} className="flex h-9 items-center justify-center gap-1 rounded-xl border border-dashed border-primary/50 text-sm font-semibold text-link active:scale-95">
+            <Plus className="size-4" /> Horário
           </button>
-        </span>
-      ))}
-      {times.length < 8 && (
-        <input
-          type="time"
-          aria-label="Adicionar horário"
-          value={adding}
-          onChange={(e) => setAdding(e.target.value)}
-          onBlur={() => {
-            if (adding && !times.includes(adding)) onChange([...times, adding].sort())
-            setAdding('')
-          }}
-          className="h-8 w-24 rounded-full border border-dashed border-line bg-transparent px-2 text-xs font-semibold text-link outline-none"
-        />
+        )}
+      </div>
+      {adding !== null && (
+        <div className="flex items-center gap-2 rounded-xl bg-surface p-1.5">
+          <input type="time" aria-label="Novo horário" autoFocus value={adding} onChange={(e) => setAdding(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg bg-soft px-3 text-sm font-semibold text-ink outline-none" />
+          <button onClick={confirm} disabled={!adding || times.includes(adding)} className="h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-white disabled:opacity-40">Adicionar</button>
+          <button onClick={() => setAdding(null)} aria-label="Cancelar" className="flex size-9 items-center justify-center rounded-lg text-muted"><X className="size-4" /></button>
+        </div>
       )}
     </div>
   )
