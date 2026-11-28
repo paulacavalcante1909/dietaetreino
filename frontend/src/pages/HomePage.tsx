@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
 import { DeficitCard } from '../components/DeficitCard'
 import { FirstSteps } from '../components/FirstSteps'
+import { WelcomeTour } from '../components/WelcomeTour'
 import { EntrySheet } from '../components/EntrySheet'
 import { MealCard } from '../components/MealCard'
 import { fmtAmount, groupByName, NUTRIENTS, RankBars } from '../components/NutrientBreakdown'
@@ -106,6 +107,9 @@ export function HomePage() {
       )}
 
       {!loaded && !error && <HomeSkeleton />}
+
+      {/* Primeiro acesso: boas-vindas com refeições, treinos por semana e metas */}
+      <WelcomeTour />
 
       <AnimatePresence mode="wait" initial={false} custom={direction}>
         {loaded && goal && t && (
