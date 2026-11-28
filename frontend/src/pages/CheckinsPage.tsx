@@ -1,6 +1,5 @@
 import { ask } from '../components/Dialog'
-import { Calendar, Camera, CheckCircle2, ChevronLeft, ChevronRight, Flame, Timer, Trash2, Trophy } from 'lucide-react'
-import { useTheme } from '../lib/theme'
+import { Calendar, Camera, CheckCircle2, ChevronLeft, ChevronRight, Flame, Trash2, Trophy } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -11,7 +10,6 @@ import { api } from '../lib/api'
 import { isoDate, parseIso } from '../lib/date'
 import type { Checkin, CheckinStats, WorkoutSessionData } from '../lib/types'
 import { SessionSummary } from '../components/SessionSummary'
-import { durationLabel } from '../lib/run'
 
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
 
@@ -38,7 +36,6 @@ const fromSession = (s: WorkoutSessionData): HistoryItem => ({
 
 /** Histórico de treinos: calendário do mês (check-ins com foto e treinos feitos no app) + estatísticas. */
 export function CheckinsPage() {
-  const { theme } = useTheme()
   const navigate = useNavigate()
   const toast = useToast()
   const [month, setMonth] = useState(isoDate().slice(0, 7))
@@ -161,24 +158,6 @@ export function CheckinsPage() {
       </Card>
 
       {checkins && checkins.length === 0 && <EmptyState title="Nenhum treino neste mês" text="Treinou? Registre pelo botão Treinar ou pelo “+” da barra." />}
-
-      <div className="mt-4 grid grid-cols-3 gap-2">
-        {checkins?.map((c) => (
-          <button key={c.id} onClick={() => openItem(c)} className="relative aspect-[4/5] overflow-hidden rounded-2xl">
-            {c.photo_url ? (
-              <img src={c.photo_url} alt={`Foto do treino ${c.workout_name}`} loading="lazy" className="size-full object-cover" />
-            ) : (
-              <span className="flex size-full items-start justify-center bg-gradient-to-br from-orchid to-primary pt-4">
-                <img src={`${theme.assets}/mascote.png`} alt="" className="size-14 rounded-full ring-2 ring-white/70" />
-              </span>
-            )}
-            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-scrim/70 to-transparent px-2 pt-6 pb-1.5 text-left text-xs font-semibold text-white">
-              {parseIso(c.date).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} · {c.workout_name}
-              {c.session && <span className="flex items-center gap-1 font-normal text-white/85"><Timer className="size-3" /> {durationLabel(c.session.duration_seconds)}</span>}
-            </span>
-          </button>
-        ))}
-      </div>
 
       <Sheet open={!!open} onClose={() => setOpen(null)} title={open?.workout_name}>
         {open && (

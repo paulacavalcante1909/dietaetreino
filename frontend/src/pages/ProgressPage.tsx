@@ -396,6 +396,7 @@ function WeekTab() {
   })
   const [days, setDays] = useState<WeekDay[] | null>(null)
   const [energy, setEnergy] = useState<Energy | null>(null)
+  const [picked, setPicked] = useState<string | null>(null) // barra tocada no gráfico de calorias
 
   useEffect(() => {
     setDays(null)
@@ -475,7 +476,7 @@ function WeekTab() {
           {/* Calorias por dia × meta */}
           <Card>
             <p className="mb-3 text-sm font-bold">Calorias por dia</p>
-            <div className="relative flex h-40 items-end gap-2" role="img" aria-label={`Calorias por dia; meta ${goal ? fmtKcal(goal.kcal) : '-'} kcal`}>
+            <div className="relative flex h-40 items-end gap-2" aria-label={`Calorias por dia; meta ${goal ? fmtKcal(goal.kcal) : '-'} kcal. Toque numa barra para ver o dia.`}>
               {goal && (
                 <div className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-muted/40" style={{ bottom: `${(goal.kcal / max) * 100}%` }}>
                   <span className="absolute -top-5 right-0 text-xs font-semibold text-muted">meta {fmtKcal(goal.kcal)}</span>
@@ -483,17 +484,46 @@ function WeekTab() {
               )}
               {days.map((d, i) => {
                 const over = d.goal && d.kcal > d.goal.kcal * 1.1
+                const h = Math.max((d.kcal / max) * 100, d.logged ? 3 : 2)
+                const active = picked === d.date
+                const diff = d.goal && d.logged ? d.kcal - d.goal.kcal : null
+                // Tooltip alinhado para não sair do cartão nas pontas
+                const align = i === 0 ? 'left-0' : i === days.length - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2'
                 return (
-                  <div key={d.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                  <button
+                    key={d.date}
+                    onClick={() => setPicked(active ? null : d.date)}
+                    aria-pressed={active}
+                    aria-label={`${parseIso(d.date).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric' })}: ${d.logged ? `${fmtKcal(d.kcal)} kcal` : 'nada registrado'}`}
+                    className="relative flex h-full flex-1 flex-col items-center justify-end"
+                  >
                     <motion.div
-                      className="w-full rounded-t-lg"
-                      style={{ background: over ? 'var(--color-coral)' : 'var(--color-orchid)', opacity: d.logged ? 1 : 0.15 }}
+                      className="w-full rounded-t-lg transition-opacity"
+                      style={{ background: over ? 'var(--color-coral)' : 'var(--color-orchid)', opacity: d.logged ? (picked && !active ? 0.4 : 1) : 0.15 }}
                       initial={{ height: 0 }}
-                      animate={{ height: `${Math.max((d.kcal / max) * 100, d.logged ? 3 : 2)}%` }}
+                      animate={{ height: `${h}%` }}
                       transition={{ duration: 0.6, delay: i * 0.04 }}
-                      title={`${fmtKcal(d.kcal)} kcal`}
                     />
-                  </div>
+                    <AnimatePresence>
+                      {active && (
+                        <motion.span
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: 4 }}
+                          className={`pointer-events-none absolute z-10 rounded-xl bg-ink px-2.5 py-1.5 text-left whitespace-nowrap text-bg shadow-lg ${align}`}
+                          style={{ bottom: `calc(${Math.min(h, 72)}% + 6px)` }}
+                        >
+                          <span className="block text-[11px] opacity-75 first-letter:uppercase">{parseIso(d.date).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')}</span>
+                          <span className="block text-sm font-bold">{d.logged ? `${fmtKcal(d.kcal)} kcal` : 'Nada registrado'}</span>
+                          {diff !== null && (
+                            <span className="block text-[11px] opacity-75">
+                              {Math.abs(diff) < 1 ? 'na meta' : diff > 0 ? `${fmtKcal(diff)} acima da meta` : `${fmtKcal(-diff)} abaixo da meta`}
+                            </span>
+                          )}
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </button>
                 )
               })}
             </div>

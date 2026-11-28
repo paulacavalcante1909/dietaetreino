@@ -163,7 +163,6 @@ export function TrainingPage() {
           <Button onClick={share} loading={sharing} disabled={!card}>
             <Share2 className="size-5" /> Salvar ou compartilhar
           </Button>
-          <p className="mt-1.5 text-center text-xs text-muted">Para guardar na galeria, toque em <strong>Salvar Imagem</strong> na lista que abrir.</p>
         </div>
       ) : (
         <div className="mt-2 grid grid-cols-2 gap-2">
