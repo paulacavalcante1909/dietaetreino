@@ -24,7 +24,9 @@ const withKeys = (items: WorkoutItem[]): Item[] => items.map((i, n) => ({ ...i, 
 export function WorkoutPage() {
   const { id } = useParams()
   const [params, setParams] = useSearchParams()
-  const editing = params.get('editar') === '1'
+  // Treino novo só existe no servidor depois de "Salvar treino" (voltar antes não deixa um treino vazio na ficha)
+  const isNew = id === 'novo'
+  const editing = isNew || params.get('editar') === '1'
   // Aberto pelo lápis do registro rápido: ajusta os exercícios SÓ deste registro (a ficha não muda) e volta para a folha
   const onlyThis = params.get('registro') === '1'
   const navigate = useNavigate()
@@ -41,12 +43,31 @@ export function WorkoutPage() {
   const [viewing, setViewing] = useState<Item | null>(null)
 
   useEffect(() => {
-    api<{ workout: Workout }>(`/workouts/${id}`).then((r) => {
-      setWorkout(r.workout)
-      setName(r.workout.name)
-      setItems(withKeys((onlyThis && loadAdjusted(r.workout.id)) || r.workout.items))
-    })
-  }, [id, onlyThis])
+    if (isNew) {
+      // Nome sugerido como no servidor: Treino A, B, C…
+      api<{ workouts: Workout[] }>('/workouts')
+        .then((r) => r.workouts.length)
+        .catch(() => 0)
+        .then((n) => {
+          const suggested = `Treino ${n < 26 ? String.fromCharCode(65 + n) : n + 1}`
+          setWorkout({ id: 0, name: suggested, items: [] } as unknown as Workout)
+          setName(suggested)
+          setItems([])
+        })
+      return
+    }
+    api<{ workout: Workout }>(`/workouts/${id}`)
+      .then((r) => {
+        setWorkout(r.workout)
+        setName(r.workout.name)
+        setItems(withKeys((onlyThis && loadAdjusted(r.workout.id)) || r.workout.items))
+      })
+      .catch(() => {
+        // Treino excluído (ou link antigo): volta para a lista em vez de carregar para sempre
+        toast({ text: 'Este treino não existe mais.' })
+        navigate('/treinos', { replace: true })
+      })
+  }, [id, onlyThis, isNew]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const setEditing = (on: boolean) => setParams(on ? { editar: '1' } : {}, { replace: true })
   const backToSheet = () => {
@@ -62,11 +83,13 @@ export function WorkoutPage() {
     setSaving(true)
     setError(null)
     try {
-      const r = await api<{ workout: Workout }>(`/workouts/${id}`, {
+      const targetId = isNew ? (await api<{ workout: Workout }>('/workouts', { method: 'POST', body: { name: name.trim() } })).workout.id : id
+      const r = await api<{ workout: Workout }>(`/workouts/${targetId}`, {
         method: 'PUT',
         body: { name: name.trim(), items: items.map((i) => ({ exercise_id: i.exercise_id, sets: i.sets, reps: i.reps, notes: i.notes })) },
       })
       toast({ text: 'Treino salvo ✓' })
+      if (isNew) return navigate(`/treinos/${r.workout.id}`, { replace: true })
       setWorkout(r.workout)
       setItems(withKeys(r.workout.items))
       setEditing(false)
@@ -80,12 +103,7 @@ export function WorkoutPage() {
   const cancel = () => {
     if (!workout) return
     if (onlyThis) return backToSheet()
-    // Treino recém-criado e ainda vazio: desistir não deixa um "Treino A" vazio na ficha
-    if (params.get('novo') && workout.items.length === 0 && items.length === 0) {
-      api(`/workouts/${id}`, { method: 'DELETE' }).catch(() => {})
-      navigate('/treinos', { replace: true })
-      return
-    }
+    if (isNew) return navigate('/treinos', { replace: true })
     setName(workout.name)
     setItems(withKeys(workout.items))
     setEditing(false)
@@ -177,7 +195,7 @@ export function WorkoutPage() {
             + Adicionar exercício
           </button>
           {/* Ações secundárias longe do botão principal; excluir pede confirmação (não aparecem ao ajustar só um registro) */}
-          {!onlyThis && <div className="mt-10 flex justify-center gap-6 border-t border-line pt-5 text-sm font-semibold">
+          {!onlyThis && !isNew && <div className="mt-10 flex justify-center gap-6 border-t border-line pt-5 text-sm font-semibold">
             {items.length > 0 && (
               <button onClick={duplicate} className="flex items-center gap-1.5 px-2 py-2 text-link">
                 <Copy className="size-4" /> Duplicar treino
@@ -197,7 +215,7 @@ export function WorkoutPage() {
             onlyThis ? (
             <Button onClick={save} disabled={items.length === 0}>Usar neste registro</Button>
           ) : (
-            <Button onClick={save} loading={saving} disabled={!name.trim()}>Salvar treino</Button>
+            <Button onClick={save} loading={saving} disabled={!name.trim() || (isNew && items.length === 0)}>Salvar treino</Button>
           )
           ) : (
             <div className="flex gap-2">

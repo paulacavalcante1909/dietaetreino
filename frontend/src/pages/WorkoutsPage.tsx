@@ -53,10 +53,10 @@ export function WorkoutsPage() {
     }
   }, [params, setParams])
 
-  const create = async () => {
+  // O treino só é criado no servidor ao salvar (ver WorkoutPage, id "novo")
+  const create = () => {
     setCreating(true)
-    const r = await api<{ workout: Workout }>('/workouts', { method: 'POST', body: {} })
-    navigate(`/treinos/${r.workout.id}?editar=1&novo=1`)
+    navigate('/treinos/novo')
   }
 
   const saveOrder = () => workouts && api('/workouts/order', { method: 'PUT', body: { ids: workouts.map((w) => w.id) } }).catch(() => {})
