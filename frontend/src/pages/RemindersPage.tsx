@@ -265,44 +265,45 @@ function TimeInput({ value, onChange, label, big }: { value: string; onChange: (
   )
 }
 
-/** Horários da água: tirar (×) ou "+ Horário" (abre um campo de hora com Adicionar/Cancelar) */
+/** Horários da água: tirar (×) ou "+ Horário", que abre o relógio do celular e já insere ao escolher */
 function TimesEditor({ times, onChange }: { times: string[]; onChange: (v: string[]) => void }) {
-  const [adding, setAdding] = useState<string | null>(null)
-  // Sugestão: 2 h depois do último horário (ou 10:00)
-  const suggest = () => {
-    const last = times[times.length - 1]
-    if (!last) return '10:00'
-    const h = Math.min(23, Number(last.slice(0, 2)) + 2)
-    return `${String(h).padStart(2, '0')}:${last.slice(3, 5)}`
-  }
-  const confirm = () => {
-    if (adding && !times.includes(adding)) onChange([...times, adding].sort())
-    setAdding(null)
-  }
+  const input = useRef<HTMLInputElement>(null)
+  const latest = useRef(times)
+  latest.current = times
+
+  // Evento nativo "change": no iPhone só dispara ao fechar o relógio (não a cada giro da roleta)
+  useEffect(() => {
+    const el = input.current
+    if (!el) return
+    const add = () => {
+      const v = el.value
+      if (v && !latest.current.includes(v)) onChange([...latest.current, v].sort())
+      el.value = ''
+    }
+    el.addEventListener('change', add)
+    el.addEventListener('blur', add)
+    return () => {
+      el.removeEventListener('change', add)
+      el.removeEventListener('blur', add)
+    }
+  }, [onChange])
 
   return (
-    <div className="space-y-2">
-      <div className="grid grid-cols-4 gap-1.5">
-        {times.map((t) => (
-          <span key={t} className="flex h-9 items-center justify-between rounded-xl bg-surface pl-2.5 text-sm font-semibold">
-            {t}
-            <button onClick={() => onChange(times.filter((x) => x !== t))} aria-label={`Tirar ${t}`} disabled={times.length === 1} className="flex size-8 items-center justify-center text-muted disabled:opacity-30">
-              <X className="size-3.5" />
-            </button>
-          </span>
-        ))}
-        {times.length < 8 && adding === null && (
-          <button onClick={() => setAdding(suggest())} className="flex h-9 items-center justify-center gap-1 rounded-xl border border-dashed border-primary/50 text-sm font-semibold text-link active:scale-95">
-            <Plus className="size-4" /> Horário
+    <div className="grid grid-cols-4 gap-1.5">
+      {times.map((t) => (
+        <span key={t} className="flex h-9 items-center justify-between rounded-xl bg-surface pl-2.5 text-sm font-semibold">
+          {t}
+          <button onClick={() => onChange(times.filter((x) => x !== t))} aria-label={`Tirar ${t}`} disabled={times.length === 1} className="flex size-8 items-center justify-center text-muted disabled:opacity-30">
+            <X className="size-3.5" />
           </button>
-        )}
-      </div>
-      {adding !== null && (
-        <div className="flex items-center gap-2 rounded-xl bg-surface p-1.5">
-          <input type="time" aria-label="Novo horário" autoFocus value={adding} onChange={(e) => setAdding(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg bg-soft px-3 text-sm font-semibold text-ink outline-none" />
-          <button onClick={confirm} disabled={!adding || times.includes(adding)} className="h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-white disabled:opacity-40">Adicionar</button>
-          <button onClick={() => setAdding(null)} aria-label="Cancelar" className="flex size-9 items-center justify-center rounded-lg text-muted"><X className="size-4" /></button>
-        </div>
+        </span>
+      ))}
+      {times.length < 8 && (
+        // O campo de hora fica invisível por cima do botão: tocar abre o relógio direto
+        <label className="relative flex h-9 cursor-pointer items-center justify-center gap-1 overflow-hidden rounded-xl border border-dashed border-primary/50 text-sm font-semibold text-link active:scale-95">
+          <Plus className="size-4" /> Horário
+          <input ref={input} type="time" aria-label="Adicionar horário" className="absolute inset-0 size-full cursor-pointer opacity-0" />
+        </label>
       )}
     </div>
   )
