@@ -1,12 +1,14 @@
 import { motion } from 'framer-motion'
-import { Check, ChevronLeft, ChevronRight, Dumbbell, History, Play, Plus, Star } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { Camera, Check, ChevronLeft, ChevronRight, Dumbbell, History, Pencil, Play, Plus, Star, X } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, ApiError } from '../lib/api'
-import { isoDate } from '../lib/date'
+import { api, ApiError, apiUpload } from '../lib/api'
+import { compressImage } from '../lib/image'
+import { enqueue, flush, isOffline } from '../lib/outbox'
+import { isoDate, parseIso } from '../lib/date'
 import { loadRun, runPath } from '../lib/run'
 import type { Exercise, Workout, WorkoutSessionData } from '../lib/types'
-import { defaultPrescription, fmtKm, hasDistance, isTimed, letter, minutesOf, prescription, suggestedMinutes } from '../lib/workout'
+import { clearAdjusted, defaultPrescription, hasDistance, loadAdjusted, isTimed, letter, minutesOf, prescription, suggestedMinutes } from '../lib/workout'
 import { ExerciseImage } from './ExerciseImage'
 import { notifyChanged } from './Layout'
 import { Sheet } from './Sheet'
@@ -23,6 +25,15 @@ const OUTDOOR: { name: string; label: string; emoji: string }[] = [
   { name: 'Pedal (bicicleta)', label: 'Pedal', emoji: '🚴' },
 ]
 
+/** Registro rápido para reabrir quando a folha volta da edição de um treino */
+const RETURN_FORM = 'dt_train_return_form'
+
+/** "hoje", "ontem", "há 3 dias" */
+function daysAgo(date: string) {
+  const days = Math.round((parseIso(isoDate()).getTime() - parseIso(date.slice(0, 10)).getTime()) / 864e5)
+  return days <= 0 ? 'hoje' : days === 1 ? 'ontem' : `há ${days} dias`
+}
+
 /** Algo que dá para registrar como "já feito" */
 type Activity =
   | { key: string; kind: 'workout'; label: string; workout: Workout }
@@ -32,15 +43,10 @@ interface Recent extends WorkoutSessionData {
   key: string
 }
 
-const recentLine = (s: WorkoutSessionData) => {
-  const km = s.exercises.reduce((a, e) => a + (e.distance_km ?? 0), 0)
-  return [`${Math.max(1, Math.round(s.duration_seconds / 60))} min`, km > 0 ? `${fmtKm(km)} km` : null].filter(Boolean).join(' · ')
-}
-
 /**
  * "Treinar": duas abas com o mesmo peso.
  * - Treinar agora: ficha ou avulso, com cronômetro.
- * - Já treinei: repetir um treino recente (1 toque) ou registrar uma atividade em 3 toques.
+ * - Registrar treino: lista única de atividades (as mais feitas primeiro); o registro vem preenchido com a última vez.
  * Abre na aba usada por último. Todo registro tem "Desfazer".
  */
 export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -54,7 +60,6 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
   const [favorites, setFavorites] = useState<Exercise[]>([])
   const [running, setRunning] = useState(loadRun)
   const [form, setForm] = useState<Activity | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -77,6 +82,13 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
     localStorage.setItem(TAB_KEY, t)
   }
 
+  // Editar o treino da ficha a partir do registro rápido: ao voltar, a folha reabre nesse mesmo registro
+  const editWorkout = (a: Activity) => {
+    if (a.kind !== 'workout') return
+    sessionStorage.setItem(RETURN_FORM, a.key)
+    go(`/treinos/${a.workout.id}?editar=1&registro=1`)
+  }
+
   const go = (to: string) => {
     onClose()
     navigate(to)
@@ -96,18 +108,6 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
     })
   }
 
-  const repeat = async (r: Recent) => {
-    setBusy(r.key)
-    try {
-      const res = await api<{ session: WorkoutSessionData }>(`/workout-sessions/${r.id}/repeat`, { method: 'POST' })
-      registered(res.session)
-    } catch (e) {
-      toast({ text: (e as ApiError).message })
-    } finally {
-      setBusy(null)
-    }
-  }
-
   // Atividades: cardio ao ar livre, favoritos e a ficha; as mais feitas primeiro
   const activities: Activity[] = []
   for (const o of OUTDOOR) {
@@ -117,6 +117,18 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
   for (const ex of favorites) if (!activities.some((a) => a.key === `x:${ex.name}`)) activities.push({ key: `x:${ex.name}`, kind: 'exercise', label: ex.name, exercise: ex, favorite: true })
   for (const w of workouts ?? []) if (w.items.length) activities.push({ key: `w:${w.id}`, kind: 'workout', label: w.name, workout: w })
   activities.sort((a, b) => (counts[b.key] ?? 0) - (counts[a.key] ?? 0))
+
+  // Voltando da edição: reabre o registro rápido do treino (com os dados novos)
+  useEffect(() => {
+    const key = open && workouts ? sessionStorage.getItem(RETURN_FORM) : null
+    if (!key) return
+    sessionStorage.removeItem(RETURN_FORM)
+    const a = activities.find((x) => x.key === key)
+    if (a) {
+      setTab('done')
+      setForm(a)
+    }
+  }, [open, workouts]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const ready = workouts?.filter((w) => w.items.length > 0) ?? []
   const inProgress = running && running.phase !== 'prep' ? running : null
@@ -138,8 +150,8 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
           </button>
         )}
 
-        {/* Duas abas com o mesmo peso */}
-        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-soft p-1" role="tablist" aria-label="O que você quer fazer">
+        {/* Duas abas com o mesmo peso (somem no formulário: foco em registrar) */}
+        {!form && <div className="grid grid-cols-2 gap-1 rounded-2xl bg-soft p-1" role="tablist" aria-label="O que você quer fazer">
           {([['now', 'Treinar agora', Play], ['done', 'Registrar treino', Plus]] as const).map(([k, l, Icon]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => switchTab(k)} className="relative flex h-12 items-center justify-center gap-2 rounded-xl font-bold">
               {tab === k && <motion.span layoutId="train-tab" className="absolute inset-0 rounded-xl bg-primary shadow-md" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
@@ -147,11 +159,21 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
               <span className={`relative ${tab === k ? 'text-white' : 'text-muted'}`}>{l}</span>
             </button>
           ))}
-        </div>
+        </div>}
 
         {tab === 'now' && (
           <section>
-            <p className="mb-2 text-xs text-muted">Com cronômetro, séries e descanso.</p>
+            {/* Ajuda a escolher o próximo da ficha (A, B, C…) */}
+            {recent?.[0] ? (
+              <div className="mb-3 flex items-center gap-2.5 rounded-2xl bg-soft px-3.5 py-2.5 text-sm">
+                <History className="size-4 shrink-0 text-link" />
+                <p className="min-w-0 truncate">
+                  O último treino foi <span className="font-bold">{recent[0].workout_name}</span>, {daysAgo(recent[0].date)}
+                </p>
+              </div>
+            ) : (
+              <p className="mb-2 text-xs text-muted">Com cronômetro, séries e descanso.</p>
+            )}
             {!workouts && <div className="h-28 animate-pulse rounded-2xl bg-soft" />}
             {workouts && (
               <div className="grid grid-cols-2 gap-2">
@@ -180,32 +202,8 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
 
         {tab === 'done' && !form && (
           <>
-            {/* Recentes: 1 toque registra igual à última vez (com Desfazer e Ajustar no aviso) */}
-            {recent && recent.length > 0 && (
-              <section>
-                <p className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Recentes</p>
-                <div className="space-y-2">
-                  {recent.map((r) => {
-                    const a = activities.find((x) => x.key === r.key)
-                    return (
-                      <ActivityRow
-                        key={r.key}
-                        badge={<ActivityBadge activity={a} fallback={r.workout_name} />}
-                        title={r.workout_name}
-                        hint={`${recentLine(r)} · toque para registrar hoje`}
-                        favorite={a?.kind === 'exercise' && !!a.favorite}
-                        loading={busy === r.key}
-                        disabled={!!busy}
-                        onClick={() => repeat(r)}
-                      />
-                    )
-                  })}
-                </div>
-              </section>
-            )}
-
+            {/* Lista única: as atividades mais feitas primeiro; tocar abre o registro já preenchido com a última vez */}
             <section>
-              <p className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">{recent?.length ? 'Outros' : 'O que você fez?'}</p>
               <div className="space-y-2">
                 {activities.map((a) => (
                   <ActivityRow
@@ -230,11 +228,13 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
           </>
         )}
 
-        {tab === 'done' && form && <QuickLog activity={form} last={recent?.find((r) => r.key === form.key) ?? null} onBack={() => setForm(null)} onDone={registered} />}
+        {tab === 'done' && form && <QuickLog activity={form} last={recent?.find((r) => r.key === form.key) ?? null} onBack={() => setForm(null)} onDone={registered} onEdit={form.kind === 'workout' ? () => editWorkout(form) : undefined} />}
 
-        <button onClick={() => go('/historico-treinos')} className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-soft text-sm font-bold text-link active:scale-[0.98]">
-          <History className="size-4" /> Ver treinos feitos
-        </button>
+        {!form && (
+          <button onClick={() => go('/historico-treinos')} className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-soft text-sm font-bold text-link active:scale-[0.98]">
+            <History className="size-4" /> Ver treinos feitos
+          </button>
+        )}
       </div>
     </Sheet>
   )
@@ -293,13 +293,16 @@ function ActivityBadge({ activity, fallback }: { activity?: Activity; fallback?:
  * Registro rápido de uma atividade já feita: duração, km (se fizer sentido) e quando.
  * Vem preenchido com a última vez.
  */
-function QuickLog({ activity, last, onBack, onDone }: { activity: Activity; last: WorkoutSessionData | null; onBack: () => void; onDone: (s: WorkoutSessionData) => void }) {
+function QuickLog({ activity, last, onBack, onDone, onEdit }: { activity: Activity; last: WorkoutSessionData | null; onBack: () => void; onDone: (s: WorkoutSessionData) => void; onEdit?: () => void }) {
   const toast = useToast()
   const isWorkout = activity.kind === 'workout'
   const exercise = activity.kind === 'exercise' ? activity.exercise : null
   const plan = exercise ? defaultPrescription(exercise) : null
   const cardio = !!plan && isTimed(plan)
   const withKm = !!exercise && hasDistance(exercise)
+  // Exercícios ajustados só para este registro (pelo lápis); a ficha continua igual
+  const [adjusted, setAdjusted] = useState(() => (isWorkout ? loadAdjusted(activity.workout.id) : null))
+  const workoutItems = isWorkout ? (adjusted ?? activity.workout.items) : []
 
   const lastMinutes = last ? Math.max(1, Math.round(last.duration_seconds / 60)) : null
   const lastKm = last?.exercises.find((e) => e.distance_km)?.distance_km ?? null
@@ -309,6 +312,34 @@ function QuickLog({ activity, last, onBack, onDone }: { activity: Activity; last
   const [km, setKm] = useState(lastKm ? String(lastKm).replace('.', ',') : '')
   const [yesterday, setYesterday] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [photo, setPhoto] = useState<Blob | null>(null)
+  const [preview, setPreview] = useState<string | null>(null)
+  const photoInput = useRef<HTMLInputElement>(null)
+
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
+
+  const pickPhoto = async (file: File) => {
+    const blob = await compressImage(file)
+    setPhoto(blob)
+    setPreview(URL.createObjectURL(blob))
+    if (photoInput.current) photoInput.current.value = ''
+  }
+
+  // Foto junto do registro: vira o check-in do treino (sem internet, vai para a fila)
+  const sendPhoto = async (sessionId: number) => {
+    if (!photo) return
+    try {
+      const form = new FormData()
+      form.append('session_id', String(sessionId))
+      form.append('photo', photo, 'treino.jpg')
+      await apiUpload('/checkins', form)
+    } catch (e) {
+      if (isOffline(e)) {
+        await enqueue({ kind: 'checkin', fields: { session_id: String(sessionId) }, photo })
+        flush()
+      } else toast({ text: `Treino salvo, mas a foto não foi enviada: ${(e as ApiError).message}` })
+    }
+  }
 
   const min = Math.max(1, Math.min(360, Number(minutes) || 1))
   const kmNum = Number(km.replace(',', '.')) || 0
@@ -317,7 +348,7 @@ function QuickLog({ activity, last, onBack, onDone }: { activity: Activity; last
     setSaving(true)
     const end = Date.now() - (yesterday ? 24 * 3600_000 : 0)
     const exercises = isWorkout
-      ? activity.workout.items.map((i) => ({ name: i.exercise.name, muscle_group: i.exercise.muscle_group, image: i.exercise.image, sets: i.sets, reps: i.reps, sets_done: i.sets, done: true }))
+      ? workoutItems.map((i) => ({ name: i.exercise.name, muscle_group: i.exercise.muscle_group, image: i.exercise.image, sets: i.sets, reps: i.reps, sets_done: i.sets, done: true }))
       : [{
           name: exercise!.name, muscle_group: exercise!.muscle_group, image: exercise!.image,
           sets: cardio ? 1 : plan!.sets, reps: cardio ? `${min} min` : plan!.reps, sets_done: cardio ? 1 : plan!.sets, done: true,
@@ -334,6 +365,8 @@ function QuickLog({ activity, last, onBack, onDone }: { activity: Activity; last
           exercises,
         },
       })
+      if (isWorkout) clearAdjusted(activity.workout.id)
+      await sendPhoto(r.session.id)
       onDone(r.session)
     } catch (e) {
       toast({ text: (e as ApiError).message })
@@ -341,77 +374,135 @@ function QuickLog({ activity, last, onBack, onDone }: { activity: Activity; last
     }
   }
 
-  const chip = (active: boolean) => `rounded-full border px-3.5 py-2 text-sm font-semibold ${active ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-ink'}`
+  const bump = (d: number) => setMinutes(String(Math.max(1, Math.min(360, min + d))))
+  const name = isWorkout ? activity.workout.name : activity.label
+  const detail = isWorkout ? workoutItems.map((i) => i.exercise.name).join(' · ') : !cardio ? prescription(plan!) : last ? 'Preenchido com a última vez' : 'Cardio'
+  const quick = (active: boolean) => `h-9 flex-1 rounded-xl text-sm font-semibold transition-colors ${active ? 'bg-primary text-white' : 'bg-surface text-ink active:bg-line'}`
 
   return (
     <section className="space-y-4">
+      {/* Cabeçalho: o que está sendo registrado */}
       <div className="flex items-center gap-3">
-        <button onClick={onBack} aria-label="Voltar" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-soft text-link active:scale-90">
+        <button onClick={() => { if (isWorkout) clearAdjusted(activity.workout.id); onBack() }} aria-label="Voltar" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-soft text-link active:scale-90">
           <ChevronLeft className="size-5" strokeWidth={2.5} />
         </button>
         <ActivityBadge activity={activity} />
-        <div className="min-w-0">
-          <p className="truncate text-lg font-bold">{isWorkout ? activity.workout.name : exercise!.name}</p>
-          {isWorkout && <p className="truncate text-xs text-muted">{activity.workout.items.map((i) => i.exercise.name).join(' · ')}</p>}
-          {!isWorkout && !cardio && <p className="text-xs text-muted">{prescription(plan!)}</p>}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-lg leading-tight font-bold">{name}</p>
+          <p className="truncate text-xs text-muted">{detail}</p>
         </div>
+        {/* Treino da ficha: ajustar os exercícios só deste registro */}
+        {onEdit && (
+          <button onClick={onEdit} aria-label={`Editar ${name}`} title="Editar treino" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-soft text-link active:scale-90">
+            <Pencil className="size-4" />
+          </button>
+        )}
       </div>
 
-      <div>
-        <p className="mb-2 text-sm font-medium text-muted">Quanto tempo?</p>
-        <div className="flex flex-wrap items-center gap-2">
-          {[20, 30, 45, 60].map((m) => (
-            <button key={m} onClick={() => setMinutes(String(m))} className={chip(min === m)}>{m} min</button>
-          ))}
-          <label className="flex items-baseline gap-1">
-            <input
-              aria-label="Duração em minutos"
-              inputMode="numeric"
-              value={minutes}
-              onChange={(e) => setMinutes(e.target.value.replace(/\D/g, '').slice(0, 3))}
-              onFocus={(e) => e.target.select()}
-              className="w-16 rounded-xl border border-line bg-surface py-2 text-center font-semibold outline-none focus:border-orchid"
-            />
-            <span className="text-sm text-muted">min</span>
-          </label>
+      {adjusted && (
+        <div className="-mt-1 flex items-center justify-between gap-3 rounded-xl bg-primary/10 px-3 py-2 text-xs">
+          <span className="font-semibold text-link">Exercícios ajustados só para este registro</span>
+          <button
+            onClick={() => {
+              if (activity.kind === 'workout') clearAdjusted(activity.workout.id)
+              setAdjusted(null)
+            }}
+            className="shrink-0 font-semibold text-muted underline-offset-2 hover:underline"
+          >
+            Desfazer
+          </button>
         </div>
-      </div>
-
-      {withKm && (
-        <label className="flex items-center justify-between gap-3 rounded-2xl bg-soft/70 px-4 py-3">
-          <span className="text-sm">
-            <span className="block font-medium">Distância</span>
-            <span className="text-xs text-muted">opcional, deixa o gasto mais preciso</span>
-          </span>
-          <span className="flex items-baseline gap-1">
-            <input
-              aria-label="Distância em km"
-              name="quick_km"
-              inputMode="decimal"
-              placeholder="—"
-              value={km}
-              onChange={(e) => setKm(e.target.value.replace(/[^\d.,]/g, '').slice(0, 6))}
-              onFocus={(e) => e.target.select()}
-              className="w-16 rounded-xl border border-line bg-surface py-2 text-center font-semibold outline-none focus:border-orchid"
-            />
-            <span className="text-sm text-muted">km</span>
-          </span>
-        </label>
       )}
 
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-medium text-muted">Quando?</span>
-        <span className="flex gap-1.5">
-          {([[false, 'Hoje'], [true, 'Ontem']] as const).map(([v, l]) => (
-            <button key={l} onClick={() => setYesterday(v)} aria-pressed={yesterday === v} className={chip(yesterday === v)}>{l}</button>
-          ))}
-        </span>
+      {/* Tudo num cartão só: duração (o principal), distância e quando */}
+      <div className="divide-y divide-line rounded-2xl bg-soft">
+        <div className="space-y-3 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-semibold">Duração</span>
+            <div className="flex items-center gap-1">
+              <button onClick={() => bump(-5)} aria-label="Menos 5 minutos" className="flex size-10 items-center justify-center rounded-full bg-surface text-xl text-link active:scale-90">−</button>
+              <label className="flex w-20 items-baseline justify-center gap-1">
+                <input
+                  aria-label="Duração em minutos"
+                  inputMode="numeric"
+                  value={minutes}
+                  onChange={(e) => setMinutes(e.target.value.replace(/\D/g, '').slice(0, 3))}
+                  onFocus={(e) => e.target.select()}
+                  onBlur={() => setMinutes(String(min))}
+                  className="w-10 bg-transparent text-right font-display text-2xl font-semibold outline-none"
+                />
+                <span className="text-sm text-muted">min</span>
+              </label>
+              <button onClick={() => bump(5)} aria-label="Mais 5 minutos" className="flex size-10 items-center justify-center rounded-full bg-surface text-xl text-link active:scale-90">+</button>
+            </div>
+          </div>
+          <div className="flex gap-2" role="group" aria-label="Durações comuns">
+            {[20, 30, 45, 60].map((m) => (
+              <button key={m} onClick={() => setMinutes(String(m))} aria-pressed={min === m} className={quick(min === m)}>{m}</button>
+            ))}
+          </div>
+        </div>
+
+        {withKm && (
+          <label className="flex items-center justify-between gap-3 p-4">
+            <span>
+              <span className="block font-semibold">Distância</span>
+              <span className="block text-xs text-muted">opcional · deixa o gasto mais preciso</span>
+            </span>
+            <span className="flex items-baseline gap-1 rounded-xl bg-surface px-3 py-2">
+              <input
+                aria-label="Distância em km"
+                name="quick_km"
+                inputMode="decimal"
+                placeholder="0"
+                value={km}
+                onChange={(e) => setKm(e.target.value.replace(/[^\d.,]/g, '').slice(0, 6))}
+                onFocus={(e) => e.target.select()}
+                className="w-12 bg-transparent text-right font-semibold outline-none placeholder:text-muted/50"
+              />
+              <span className="text-sm text-muted">km</span>
+            </span>
+          </label>
+        )}
+
+        <div className="flex items-center justify-between gap-3 p-4">
+          <span className="font-semibold">Quando</span>
+          <div className="flex w-44 gap-1 rounded-xl bg-surface p-1" role="radiogroup" aria-label="Quando">
+            {([[false, 'Hoje'], [true, 'Ontem']] as const).map(([v, l]) => (
+              <button key={l} role="radio" aria-checked={yesterday === v} onClick={() => setYesterday(v)} className={`h-9 flex-1 rounded-lg text-sm font-semibold transition-colors ${yesterday === v ? 'bg-primary text-white' : 'text-muted'}`}>{l}</button>
+            ))}
+          </div>
+        </div>
       </div>
 
+      {/* Foto (opcional): abre a câmera e vai junto com o registro */}
+      <input ref={photoInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => e.target.files?.[0] && pickPhoto(e.target.files[0])} />
+      {preview ? (
+        <div className="flex items-center gap-3 rounded-2xl bg-soft p-2 pr-3">
+          <img src={preview} alt="Foto do treino" className="size-12 shrink-0 rounded-xl object-cover" />
+          <span className="min-w-0 flex-1 text-sm font-semibold">Foto adicionada</span>
+          <button onClick={() => photoInput.current?.click()} className="text-sm font-semibold text-link">Trocar</button>
+          <button
+            onClick={() => {
+              setPhoto(null)
+              setPreview(null)
+            }}
+            aria-label="Remover foto"
+            className="flex size-9 items-center justify-center rounded-full text-muted active:bg-surface"
+          >
+            <X className="size-5" />
+          </button>
+        </div>
+      ) : (
+        <button onClick={() => photoInput.current?.click()} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-line text-sm font-semibold text-link active:bg-soft">
+          <Camera className="size-5" /> Adicionar foto <span className="font-normal text-muted">(opcional)</span>
+        </button>
+      )}
+
+      {/* O botão resume o que vai ser salvo */}
       <Button onClick={save} loading={saving}>
-        <Check className="size-5" strokeWidth={3} /> Registrar
+        <Check className="size-5" strokeWidth={3} /> Registrar {min} min{yesterday ? ' de ontem' : ''}
       </Button>
-      <p className="text-center text-xs text-muted">Foto e anotação são opcionais: dá para pôr depois, no treino.</p>
     </section>
   )
 }

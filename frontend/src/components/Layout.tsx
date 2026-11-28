@@ -24,6 +24,10 @@ export const notifyChanged = () => window.dispatchEvent(new Event('dt:changed'))
 /** Abre a folha "Treinar" de qualquer tela. */
 export const openTrain = () => window.dispatchEvent(new Event('dt:train'))
 
+/** Volta para a folha "Treinar" depois de sair dela (ex.: editar um treino): reabre ao montar o Layout. */
+const REOPEN_TRAIN = 'dt_reopen_train'
+export const reopenTrainOnReturn = () => sessionStorage.setItem(REOPEN_TRAIN, '1')
+
 /** Shell com navegação inferior, botão central de ações rápidas e transição entre abas. */
 export function Layout() {
   const location = useLocation()
@@ -33,6 +37,10 @@ export function Layout() {
   const [train, setTrain] = useState(false)
 
   useEffect(() => {
+    if (sessionStorage.getItem(REOPEN_TRAIN)) {
+      sessionStorage.removeItem(REOPEN_TRAIN)
+      setTrain(true)
+    }
     const onTrain = () => setTrain(true)
     window.addEventListener('dt:train', onTrain)
     return () => window.removeEventListener('dt:train', onTrain)

@@ -1,3 +1,5 @@
+import type { WorkoutItem } from './types'
+
 /**
  * Exercícios por tempo (cardio): guardados como sets=1 e reps="40 min".
  * Assim a API e o histórico continuam iguais; só a exibição/execução muda.
@@ -56,3 +58,19 @@ export function suggestedMinutes(items: { sets: number; reps: string }[]) {
   const sets = items.filter((i) => !isTimed(i)).reduce((a, i) => a + i.sets, 0)
   return Math.max(20, Math.min(240, timed + sets * 2))
 }
+
+/**
+ * Exercícios ajustados só para UM registro de um treino da ficha (a ficha não muda).
+ * Fica na sessão do navegador entre a folha "Treinar" e a tela de edição.
+ */
+const adjustKey = (workoutId: number) => `dt_train_adjust:${workoutId}`
+export function loadAdjusted(workoutId: number): WorkoutItem[] | null {
+  try {
+    const raw = sessionStorage.getItem(adjustKey(workoutId))
+    return raw ? (JSON.parse(raw) as WorkoutItem[]) : null
+  } catch {
+    return null
+  }
+}
+export const saveAdjusted = (workoutId: number, items: WorkoutItem[]) => sessionStorage.setItem(adjustKey(workoutId), JSON.stringify(items))
+export const clearAdjusted = (workoutId: number) => sessionStorage.removeItem(adjustKey(workoutId))

@@ -9,7 +9,8 @@ import { Sheet } from '../components/Sheet'
 import { WeightChart } from '../components/WeightChart'
 import { Copy, Play, Trash2, Trophy, X } from 'lucide-react'
 import { SetsSheet } from '../components/SetsSheet'
-import { isTimed, minutesOf, prescription } from '../lib/workout'
+import { isTimed, loadAdjusted, minutesOf, prescription, saveAdjusted } from '../lib/workout'
+import { reopenTrainOnReturn } from '../components/Layout'
 import { useToast } from '../components/Toast'
 import { Alert, BackButton, Button, Spinner } from '../components/ui'
 import { api, ApiError } from '../lib/api'
@@ -24,6 +25,8 @@ export function WorkoutPage() {
   const { id } = useParams()
   const [params, setParams] = useSearchParams()
   const editing = params.get('editar') === '1'
+  // Aberto pelo lápis do registro rápido: ajusta os exercícios SÓ deste registro (a ficha não muda) e volta para a folha
+  const onlyThis = params.get('registro') === '1'
   const navigate = useNavigate()
   const toast = useToast()
 
@@ -41,13 +44,21 @@ export function WorkoutPage() {
     api<{ workout: Workout }>(`/workouts/${id}`).then((r) => {
       setWorkout(r.workout)
       setName(r.workout.name)
-      setItems(withKeys(r.workout.items))
+      setItems(withKeys((onlyThis && loadAdjusted(r.workout.id)) || r.workout.items))
     })
-  }, [id])
+  }, [id, onlyThis])
 
   const setEditing = (on: boolean) => setParams(on ? { editar: '1' } : {}, { replace: true })
+  const backToSheet = () => {
+    reopenTrainOnReturn()
+    navigate(-1)
+  }
 
   const save = async () => {
+    if (onlyThis && workout) {
+      saveAdjusted(workout.id, items.map(({ key: _key, ...i }) => i))
+      return backToSheet()
+    }
     setSaving(true)
     setError(null)
     try {
@@ -55,10 +66,10 @@ export function WorkoutPage() {
         method: 'PUT',
         body: { name: name.trim(), items: items.map((i) => ({ exercise_id: i.exercise_id, sets: i.sets, reps: i.reps, notes: i.notes })) },
       })
+      toast({ text: 'Treino salvo ✓' })
       setWorkout(r.workout)
       setItems(withKeys(r.workout.items))
       setEditing(false)
-      toast({ text: 'Treino salvo ✓' })
     } catch (e) {
       setError(e as ApiError)
     } finally {
@@ -68,6 +79,7 @@ export function WorkoutPage() {
 
   const cancel = () => {
     if (!workout) return
+    if (onlyThis) return backToSheet()
     // Treino recém-criado e ainda vazio: desistir não deixa um "Treino A" vazio na ficha
     if (params.get('novo') && workout.items.length === 0 && items.length === 0) {
       api(`/workouts/${id}`, { method: 'DELETE' }).catch(() => {})
@@ -98,7 +110,12 @@ export function WorkoutPage() {
     <div className="safe-top mx-auto max-w-lg px-5 pt-4 pb-28">
       <header className="mb-5 flex items-center gap-3">
         <BackButton onClick={() => (editing ? cancel() : navigate('/treinos'))} />
-        {editing ? (
+        {onlyThis ? (
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl font-bold">Ajustar exercícios</h1>
+            <p className="text-xs text-muted">Somente para este registro · a ficha não muda</p>
+          </div>
+        ) : editing ? (
           <input aria-label="Nome do treino" value={name} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-xl font-bold outline-none focus:border-orchid" />
         ) : (
           <h1 className="min-w-0 flex-1 truncate text-xl font-bold">{workout.name}</h1>
@@ -159,8 +176,8 @@ export function WorkoutPage() {
           <button onClick={() => setPicking(true)} className="w-full rounded-2xl border-2 border-dashed border-line py-4 text-sm font-semibold text-link">
             + Adicionar exercício
           </button>
-          {/* Ações secundárias longe do botão principal; excluir pede confirmação */}
-          <div className="mt-10 flex justify-center gap-6 border-t border-line pt-5 text-sm font-semibold">
+          {/* Ações secundárias longe do botão principal; excluir pede confirmação (não aparecem ao ajustar só um registro) */}
+          {!onlyThis && <div className="mt-10 flex justify-center gap-6 border-t border-line pt-5 text-sm font-semibold">
             {items.length > 0 && (
               <button onClick={duplicate} className="flex items-center gap-1.5 px-2 py-2 text-link">
                 <Copy className="size-4" /> Duplicar treino
@@ -169,7 +186,7 @@ export function WorkoutPage() {
             <button onClick={remove} className="flex items-center gap-1.5 px-2 py-2 text-danger">
               <Trash2 className="size-4" /> Excluir treino
             </button>
-          </div>
+          </div>}
         </div>
       )}
 
@@ -177,7 +194,11 @@ export function WorkoutPage() {
       <div className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/90 backdrop-blur-lg">
         <div className="mx-auto max-w-lg px-5 py-3">
           {editing ? (
+            onlyThis ? (
+            <Button onClick={save} disabled={items.length === 0}>Usar neste registro</Button>
+          ) : (
             <Button onClick={save} loading={saving} disabled={!name.trim()}>Salvar treino</Button>
+          )
           ) : (
             <div className="flex gap-2">
               {items.length > 0 && (
