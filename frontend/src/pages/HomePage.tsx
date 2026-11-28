@@ -144,9 +144,9 @@ export function HomePage() {
 
               <motion.div variants={item}>
                 <Card className="flex flex-col items-center gap-5">
-                  <Ring value={t.kcal} max={target} size={140} stroke={11} color="var(--color-orchid)">
-                    <span className="text-3xl font-extrabold">{fmtKcal(Math.abs(target - t.kcal))}</span>
-                    <span className="text-sm text-muted">{t.kcal > target ? 'kcal acima' : 'kcal restantes'}</span>
+                  <Ring value={t.kcal} max={target} size={120} stroke={10} color="var(--color-orchid)">
+                    <span className="text-2xl font-extrabold">{fmtKcal(Math.abs(target - t.kcal))}</span>
+                    <span className="text-xs text-muted">{t.kcal > target ? 'kcal acima' : 'kcal restantes'}</span>
                   </Ring>
                   <div className="grid w-full grid-cols-3 text-center text-sm">
                     <Stat value={t.kcal} label="consumidas" />
