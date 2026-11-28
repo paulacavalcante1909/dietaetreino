@@ -198,7 +198,7 @@ function PrepView({ run, setRun }: { run: RunState; setRun: SetRun }) {
         <BackButton onClick={cancel} label="Cancelar" />
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted uppercase">{loose ? 'Treinar agora' : 'Iniciar treino'}</p>
-          <h1 className="truncate text-xl font-bold">{loose ? 'Exercício avulso' : run.workoutName}</h1>
+          <h1 className="truncate text-xl font-bold">{loose ? 'Montar treino agora' : run.workoutName}</h1>
         </div>
       </header>
       <p className="mb-4 rounded-2xl bg-lavender/10 px-4 py-3 text-sm text-violet">

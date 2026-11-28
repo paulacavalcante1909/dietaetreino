@@ -23,6 +23,7 @@ import { TrainingPage } from './pages/TrainingPage'
 import { CheckinsPage } from './pages/CheckinsPage'
 import { WorkoutPage } from './pages/WorkoutPage'
 import { WorkoutSessionPage } from './pages/WorkoutSessionPage'
+import { CardioTimerPage } from './pages/CardioTimerPage'
 import { WorkoutsPage } from './pages/WorkoutsPage'
 
 /** Exige login; sem meta definida, manda para o onboarding. */
@@ -79,6 +80,7 @@ export default function App() {
             <Route path="/receitas/:id" element={<Private><RecipeEditorPage /></Private>} />
             <Route path="/treinos/:id" element={<Private><WorkoutPage /></Private>} />
             <Route path="/treinos/:id/iniciar" element={<Private><WorkoutSessionPage /></Private>} />
+            <Route path="/cardio/:slug" element={<Private><CardioTimerPage /></Private>} />
             <Route path="/registrar-treino" element={<Private><CheckinPage /></Private>} />
             <Route path="/historico-treinos" element={<Private><CheckinsPage /></Private>} />
             <Route path="/treino/:id" element={<Private><TrainingPage /></Private>} />

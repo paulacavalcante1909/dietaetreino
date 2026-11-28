@@ -6,7 +6,8 @@ import { api, ApiError, apiUpload } from '../lib/api'
 import { compressImage } from '../lib/image'
 import { enqueue, flush, isOffline } from '../lib/outbox'
 import { isoDate, parseIso } from '../lib/date'
-import { loadRun, runPath } from '../lib/run'
+import { CARDIO, clock, elapsedMs, loadCardio, takeTrainPrefill, type CardioSlug } from '../lib/cardio'
+import { loadRun, runPath, useNow } from '../lib/run'
 import type { Exercise, Workout, WorkoutSessionData } from '../lib/types'
 import { clearAdjusted, defaultPrescription, hasDistance, loadAdjusted, isTimed, letter, minutesOf, prescription, suggestedMinutes } from '../lib/workout'
 import { ExerciseImage } from './ExerciseImage'
@@ -59,11 +60,14 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
   const [cardio, setCardio] = useState<Exercise[]>([])
   const [favorites, setFavorites] = useState<Exercise[]>([])
   const [running, setRunning] = useState(loadRun)
+  const [cardioRun, setCardioRun] = useState(loadCardio) // corrida/pedal/caminhada cronometrando
+  const now = useNow(open && !!cardioRun?.runningSince)
   const [form, setForm] = useState<Activity | null>(null)
 
   useEffect(() => {
     if (!open) return
     setRunning(loadRun())
+    setCardioRun(loadCardio())
     setForm(null)
     api<{ workouts: Workout[] }>('/workouts').then((r) => setWorkouts(r.workouts)).catch(() => setWorkouts([]))
     api<{ recent: Recent[]; counts: Record<string, number> }>('/workout-sessions/recent')
@@ -121,14 +125,15 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
   // Voltando da edição: reabre o registro rápido do treino (com os dados novos)
   useEffect(() => {
     const key = open && workouts ? sessionStorage.getItem(RETURN_FORM) : null
-    if (!key) return
+    // Corrida/Pedal/Caminhada dependem da lista de cardio carregar
+    if (!key || (key.startsWith('x:') && cardio.length === 0)) return
     sessionStorage.removeItem(RETURN_FORM)
     const a = activities.find((x) => x.key === key)
     if (a) {
       setTab('done')
       setForm(a)
     }
-  }, [open, workouts]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, workouts, cardio]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const ready = workouts?.filter((w) => w.items.length > 0) ?? []
   const inProgress = running && running.phase !== 'prep' ? running : null
@@ -145,6 +150,17 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
             <span className="min-w-0 flex-1">
               <span className="block text-xs text-white/70">{inProgress.phase === 'finished' ? 'Treino finalizado' : 'Em andamento'}</span>
               <span className="block truncate font-bold">{inProgress.workoutName}</span>
+            </span>
+            <span className="flex items-center font-bold text-orchid">Continuar <ChevronRight className="size-4" /></span>
+          </button>
+        )}
+
+        {cardioRun && (
+          <button onClick={() => go(`/cardio/${cardioRun.slug}`)} className="flex w-full items-center gap-3 rounded-2xl bg-scrim p-3.5 text-left text-white active:scale-[0.98]">
+            <span className="text-2xl" aria-hidden>{CARDIO[cardioRun.slug].emoji}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs text-white/70">{cardioRun.runningSince ? 'Cronometrando' : 'Pausado'}</span>
+              <span className="block truncate font-bold">{CARDIO[cardioRun.slug].label} · {clock(elapsedMs(cardioRun, now))}</span>
             </span>
             <span className="flex items-center font-bold text-orchid">Continuar <ChevronRight className="size-4" /></span>
           </button>
@@ -187,7 +203,11 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
                     onClick={() => go(`/treinos/${w.id}/iniciar`)}
                   />
                 ))}
-                <BigTile badge={<Dumbbell className="size-5" />} title="Exercício avulso" hint="Escolha na hora: corrida, prancha…" action={<Play className="size-3.5 fill-current" />} onClick={() => go('/treinos/avulso/iniciar')} />
+                {/* Ao ar livre: cronômetro e, ao finalizar, o registro já com o tempo */}
+                {(Object.keys(CARDIO) as CardioSlug[]).map((k) => (
+                  <BigTile key={k} badge={<span className="text-2xl" aria-hidden>{CARDIO[k].emoji}</span>} title={CARDIO[k].label} hint="Cronômetro" action={<Play className="size-3.5 fill-current" />} onClick={() => go(`/cardio/${k}`)} />
+                ))}
+                <BigTile badge={<Dumbbell className="size-5" />} title="Montar treino agora" hint="Escolha os exercícios na hora" action={<Play className="size-3.5 fill-current" />} onClick={() => go('/treinos/avulso/iniciar')} />
                 {ready.length === 0 && (
                   <button onClick={() => go('/treinos')} className="flex min-h-28 flex-col items-start gap-2 rounded-2xl border-2 border-dashed border-line p-3 text-left active:scale-[0.97]">
                     <span className="flex size-10 items-center justify-center rounded-xl bg-soft text-link"><Plus className="size-5" /></span>
@@ -304,9 +324,11 @@ function QuickLog({ activity, last, onBack, onDone, onEdit }: { activity: Activi
   const [adjusted, setAdjusted] = useState(() => (isWorkout ? loadAdjusted(activity.workout.id) : null))
   const workoutItems = isWorkout ? (adjusted ?? activity.workout.items) : []
 
+  // Vindo do cronômetro: a duração é o tempo cronometrado (e a distância fica para preencher)
+  const [timed] = useState(() => takeTrainPrefill(activity.key))
   const lastMinutes = last ? Math.max(1, Math.round(last.duration_seconds / 60)) : null
-  const lastKm = last?.exercises.find((e) => e.distance_km)?.distance_km ?? null
-  const initialMinutes = lastMinutes ?? (isWorkout ? suggestedMinutes(activity.workout.items) : cardio ? minutesOf(plan!.reps) : 20)
+  const lastKm = timed ? null : (last?.exercises.find((e) => e.distance_km)?.distance_km ?? null)
+  const initialMinutes = timed ?? lastMinutes ?? (isWorkout ? suggestedMinutes(activity.workout.items) : cardio ? minutesOf(plan!.reps) : 20)
 
   const [minutes, setMinutes] = useState(String(initialMinutes))
   const [km, setKm] = useState(lastKm ? String(lastKm).replace('.', ',') : '')
@@ -376,7 +398,7 @@ function QuickLog({ activity, last, onBack, onDone, onEdit }: { activity: Activi
 
   const bump = (d: number) => setMinutes(String(Math.max(1, Math.min(360, min + d))))
   const name = isWorkout ? activity.workout.name : activity.label
-  const detail = isWorkout ? workoutItems.map((i) => i.exercise.name).join(' · ') : !cardio ? prescription(plan!) : last ? 'Preenchido com a última vez' : 'Cardio'
+  const detail = isWorkout ? workoutItems.map((i) => i.exercise.name).join(' · ') : !cardio ? prescription(plan!) : timed ? 'Tempo do cronômetro' : last ? 'Preenchido com a última vez' : 'Cardio'
   const quick = (active: boolean) => `h-9 flex-1 rounded-xl text-sm font-semibold transition-colors ${active ? 'bg-primary text-white' : 'bg-surface text-ink active:bg-line'}`
 
   return (

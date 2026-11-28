@@ -8,11 +8,12 @@ use Illuminate\Database\Eloquent\Model;
 class Exercise extends Model
 {
     public const GROUPS = [
+        'cardio' => 'Cardio', // primeiro nas categorias da lista de exercícios
         'peito' => 'Peito', 'costas' => 'Costas', 'ombros' => 'Ombros', 'biceps' => 'Bíceps',
         'triceps' => 'Tríceps', 'quadriceps' => 'Quadríceps', 'posterior' => 'Posterior de coxa',
         'gluteos' => 'Glúteos', 'adutores' => 'Adutores', 'panturrilha' => 'Panturrilha',
         'abdomen' => 'Abdômen', 'lombar' => 'Lombar', 'trapezio' => 'Trapézio',
-        'antebraco' => 'Antebraço', 'cardio' => 'Cardio',
+        'antebraco' => 'Antebraço',
     ];
 
     protected $fillable = ['source_id', 'name', 'muscle_group', 'image'];

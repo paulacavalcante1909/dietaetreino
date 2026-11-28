@@ -78,7 +78,7 @@ export function ExercisePicker({ open, onClose, onPick }: Props) {
 
             <p className="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">Categorias</p>
             <div className="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" role="tablist" aria-label="Categorias de exercício">
-              {[['', 'Todos'], ['favoritos', 'Favoritos'], ...Object.entries(groups)].map(([key, label]) => (
+              {[['', 'Todos'], ...(groups.cardio ? [['cardio', groups.cardio]] : []), ['favoritos', 'Favoritos'], ...Object.entries(groups).filter(([k]) => k !== 'cardio')].map(([key, label]) => (
                 <button
                   key={key}
                   role="tab"
