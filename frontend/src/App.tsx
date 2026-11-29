@@ -26,6 +26,7 @@ import { WorkoutSessionPage } from './pages/WorkoutSessionPage'
 import { CardioTimerPage } from './pages/CardioTimerPage'
 import { RemindersPage } from './pages/RemindersPage'
 import { TemplatesPage } from './pages/TemplatesPage'
+import { FastingPage } from './pages/FastingPage'
 import { WorkoutsPage } from './pages/WorkoutsPage'
 
 /** Exige login; sem meta definida, manda para o onboarding. */
@@ -83,6 +84,7 @@ export default function App() {
             <Route path="/treinos/fichas-prontas" element={<Private><TemplatesPage /></Private>} />
             <Route path="/treinos/:id" element={<Private><WorkoutPage /></Private>} />
             <Route path="/treinos/:id/iniciar" element={<Private><WorkoutSessionPage /></Private>} />
+            <Route path="/jejum" element={<Private><FastingPage /></Private>} />
             <Route path="/lembretes" element={<Private><RemindersPage /></Private>} />
             <Route path="/cardio/:slug" element={<Private><CardioTimerPage /></Private>} />
             <Route path="/registrar-treino" element={<Private><CheckinPage /></Private>} />

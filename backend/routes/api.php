@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\CheckinController;
 use App\Http\Controllers\Api\DayController;
 use App\Http\Controllers\Api\EntryController;
 use App\Http\Controllers\Api\ExerciseController;
+use App\Http\Controllers\Api\FastingController;
 use App\Http\Controllers\Api\FoodController;
 use App\Http\Controllers\Api\GoalController;
 use App\Http\Controllers\Api\MealController;
@@ -135,6 +136,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Água
     Route::post('/water', [WaterController::class, 'store']);
+    Route::get('/fasting', [FastingController::class, 'show']);
+    Route::put('/fasting', [FastingController::class, 'update']);
+    Route::post('/fasting/markers', [FastingController::class, 'mark']);
+    Route::delete('/fasting/markers/{marker}', [FastingController::class, 'unmark']);
     Route::get('/notifications/settings', [NotificationController::class, 'show']);
     Route::put('/notifications/settings', [NotificationController::class, 'update']);
     Route::post('/notifications/test', [NotificationController::class, 'test'])->middleware('throttle:6,1');

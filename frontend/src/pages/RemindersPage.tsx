@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Bell, BellOff, ChevronRight, Droplet, Dumbbell, Moon, Plus, Scale, Share, UtensilsCrossed, X } from 'lucide-react'
+import { Bell, BellOff, ChevronRight, Droplet, Dumbbell, Hourglass, Moon, Plus, Scale, Share, UtensilsCrossed, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useToast } from '../components/Toast'
@@ -21,6 +21,8 @@ interface Settings {
   weigh_day: number
   weigh_time: string
   night_summary: boolean
+  fast_done: boolean
+  window_closing: boolean
   quiet_start: string
   quiet_end: string
   daily_limit: number
@@ -176,6 +178,11 @@ export function RemindersPage() {
             </SubRow>
           </ToggleRow>
           <ToggleRow label="Resumo da noite" hint="21h: calorias e proteína do dia" value={s.night_summary} onChange={(v) => set('night_summary', v)} />
+        </Section>
+
+        <Section icon={<Hourglass className="size-4" />} title="Jejum">
+          <ToggleRow label="Meta de jejum concluída" hint="Só para quem ativou o jejum" value={s.fast_done} onChange={(v) => set('fast_done', v)} />
+          <ToggleRow label="Janela fechando" hint="30 min antes do fim da janela de alimentação" value={s.window_closing} onChange={(v) => set('window_closing', v)} />
         </Section>
 
         <Section icon={<Moon className="size-4" />} title="Sem exagero">

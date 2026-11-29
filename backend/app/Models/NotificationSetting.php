@@ -11,7 +11,7 @@ class NotificationSetting extends Model
 
     protected $fillable = [
         'meals', 'meals_lead', 'missed_meal', 'water', 'water_times', 'workout', 'workout_time', 'workout_lead',
-        'workout_risk', 'weigh_in', 'weigh_day', 'weigh_time', 'night_summary', 'quiet_start', 'quiet_end', 'daily_limit', 'timezone',
+        'workout_risk', 'weigh_in', 'weigh_day', 'weigh_time', 'night_summary', 'fast_done', 'window_closing', 'quiet_start', 'quiet_end', 'daily_limit', 'timezone',
     ];
 
     protected $hidden = ['id', 'user_id', 'created_at', 'updated_at'];
@@ -21,6 +21,7 @@ class NotificationSetting extends Model
         return [
             'meals' => 'boolean', 'missed_meal' => 'boolean', 'water' => 'boolean', 'workout' => 'boolean',
             'workout_risk' => 'boolean', 'weigh_in' => 'boolean', 'night_summary' => 'boolean',
+            'fast_done' => 'boolean', 'window_closing' => 'boolean',
             'water_times' => 'array', 'meals_lead' => 'integer', 'workout_lead' => 'integer',
             'weigh_day' => 'integer', 'daily_limit' => 'integer',
         ];

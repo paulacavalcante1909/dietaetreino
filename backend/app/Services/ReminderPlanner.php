@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\DiaryEntry;
+use App\Models\FastingSetting;
 use App\Models\NotificationSetting;
 use App\Models\User;
 use App\Models\WaterLog;
@@ -22,9 +23,9 @@ class ReminderPlanner
     private const WINDOW = 5;
 
     /** Ordem de importância quando o limite do dia aperta */
-    private const PRIORITY = ['workout' => 1, 'streak' => 1, 'week_risk' => 1, 'meal' => 2, 'missed_meal' => 3, 'weigh_in' => 4, 'water' => 5, 'night_summary' => 6];
+    private const PRIORITY = ['fast_done' => 1, 'window_closing' => 2, 'workout' => 1, 'streak' => 1, 'week_risk' => 1, 'meal' => 2, 'missed_meal' => 3, 'weigh_in' => 4, 'water' => 5, 'night_summary' => 6];
 
-    public function __construct(private TrainingLog $log) {}
+    public function __construct(private TrainingLog $log, private FastingTracker $fasting) {}
 
     /**
      * @return list<array{type: string, key: string, title: string, body: string, url: string, actions?: list<array{action: string, title: string, url: string}>}>
@@ -122,6 +123,21 @@ class ReminderPlanner
                 $kcal = number_format((float) $sum->kcal, 0, ',', '.');
                 $body = "{$kcal} kcal".($goal ? ' (meta '.number_format($goal->kcal, 0, ',', '.').')' : '').' · '.round((float) $sum->protein).' g de proteína';
                 $out[] = $this->make('night_summary', "night:{$today}", 'Seu dia em números 🌙', $body, '/');
+            }
+        }
+
+        // Jejum: meta concluída e janela fechando em 30 min (só para quem ativou)
+        if ($s->fast_done || $s->window_closing) {
+            $fs = FastingSetting::where('user_id', $user->id)->where('enabled', true)->first();
+            if ($fs) {
+                $st = $this->fasting->status($user, $fs, $now);
+                $inWindow = fn (CarbonImmutable $t) => $now >= $t && $now < $t->addMinutes(self::WINDOW);
+                if ($s->fast_done && $st['state'] === 'fasting' && $inWindow(CarbonImmutable::parse($st['goal_at']))) {
+                    $out[] = $this->make('fast_done', 'fast:'.CarbonImmutable::parse($st['since'])->format('YmdHi'), "Jejum de {$st['target_hours']} h concluído 🎉", 'Mandou bem! Quebre o jejum quando quiser, com uma refeição caprichada.', '/jejum');
+                }
+                if ($s->window_closing && $st['state'] === 'window' && $inWindow(CarbonImmutable::parse($st['window_end'])->subMinutes(30))) {
+                    $out[] = $this->make('window_closing', "window:{$today}", 'Sua janela de alimentação fecha em 30 min ⏳', 'Se ainda for comer, é agora.', '/adicionar');
+                }
             }
         }
 

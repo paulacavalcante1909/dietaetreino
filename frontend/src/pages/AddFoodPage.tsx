@@ -19,6 +19,7 @@ import { isoDate } from '../lib/date'
 import { mealForNow } from '../lib/meals'
 import { entryBody, foodPlateItem, plateKcal, plateName, plateQtyLabel, type PlateItem } from '../lib/plate'
 import type { DayData, Entry, FoodDetail, Meal, RecipeDetail, RecipeSummary } from '../lib/types'
+import { duration, type FastingData } from '../lib/fasting'
 import { useBottomInset } from '../lib/viewport'
 
 /**
@@ -164,6 +165,19 @@ export function AddFoodPage() {
   // Registrar: grava tudo, volta para a tela inicial e oferece desfazer
   const registerPlate = async () => {
     const items = plate
+    // Em jejum e antes da meta: aviso leve (não bloqueia)
+    if (date === isoDate()) {
+      const f = await api<FastingData>('/fasting').catch(() => null)
+      const st = f?.status
+      if (st?.state === 'fasting' && st.elapsed_minutes < st.target_hours * 60) {
+        const ok = await ask({
+          title: `Você está em jejum há ${duration(st.elapsed_minutes)}`,
+          text: `Sua meta é ${st.target_hours} h. Registrar agora encerra o jejum.`,
+          confirmLabel: 'Registrar mesmo assim',
+        })
+        if (!ok) return
+      }
+    }
     const willSave = saveAsRecipe && plateFoods > 0
     // Nome antes de gravar: se cancelar, nada é registrado e o prato continua aqui
     const recipeName = willSave ? await askPlateName() : null
