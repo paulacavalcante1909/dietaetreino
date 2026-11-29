@@ -1,6 +1,6 @@
 import { motion, Reorder } from 'framer-motion'
 import { HoldToDragItem } from '../components/HoldToDrag'
-import { Calendar, CheckCircle2, ChevronRight, CloudUpload, Flame, Pencil, Play, Plus, Trophy, Zap } from 'lucide-react'
+import { Calendar, CheckCircle2, ChevronRight, CloudUpload, Flame, LayoutList, Pencil, Play, Plus, Trophy, Zap } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ExerciseImage } from '../components/ExerciseImage'
@@ -172,9 +172,14 @@ export function WorkoutsPage() {
       {workouts?.length === 0 && (
         <Card>
           <EmptyState title="Monte sua ficha" text="Crie o Treino A, B, C… com exercícios da biblioteca. Ou treine sem ficha com um exercício avulso.">
-            <Button onClick={create} loading={creating}>
-              <Plus className="size-5" /> Criar meu primeiro treino
-            </Button>
+            <div className="w-full space-y-2">
+              <Button onClick={() => navigate('/treinos/fichas-prontas')}>
+                <LayoutList className="size-5" /> Usar uma ficha pronta
+              </Button>
+              <Button variant="ghost" onClick={create} loading={creating}>
+                <Plus className="size-5" /> Montar do zero
+              </Button>
+            </div>
           </EmptyState>
         </Card>
       )}
@@ -221,9 +226,14 @@ export function WorkoutsPage() {
       )}
 
       {workouts && workouts.length > 0 && (
-        <Button variant="ghost" onClick={create} loading={creating}>
-          <Plus className="size-5" /> Novo treino
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="ghost" onClick={create} loading={creating}>
+            <Plus className="size-5" /> Novo treino
+          </Button>
+          <Button variant="ghost" onClick={() => navigate('/treinos/fichas-prontas')}>
+            <LayoutList className="size-5" /> Fichas prontas
+          </Button>
+        </div>
       )}
 
       {/* Meta da semana */}

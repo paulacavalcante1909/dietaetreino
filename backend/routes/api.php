@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\WaterController;
 use App\Http\Controllers\Api\WeightController;
 use App\Http\Controllers\Api\WorkoutController;
 use App\Http\Controllers\Api\WorkoutSessionController;
+use App\Http\Controllers\Api\WorkoutTemplateController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:10,1')->group(function () {
@@ -107,6 +108,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/exercises/{exercise}', [ExerciseController::class, 'destroy']);
     Route::post('/exercises/{exercise}/favorite', [ExerciseController::class, 'favorite']);
     Route::delete('/exercises/{exercise}/favorite', [ExerciseController::class, 'unfavorite']);
+    Route::get('/workout-templates', [WorkoutTemplateController::class, 'index']);
+    Route::post('/workout-templates/{slug}/copy', [WorkoutTemplateController::class, 'copy']);
     Route::get('/workouts', [WorkoutController::class, 'index']);
     Route::post('/workouts', [WorkoutController::class, 'store']);
     Route::put('/workouts/order', [WorkoutController::class, 'reorder']);
