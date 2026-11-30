@@ -1,0 +1,418 @@
+import { motion } from 'framer-motion'
+import { Copy, Flag, Flame, LogOut, MessageCircle, MoreHorizontal, Route, Send, Share2, Timer, Trash2, UserMinus } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ask } from '../components/Dialog'
+import { Sheet } from '../components/Sheet'
+import { useToast } from '../components/Toast'
+import { UserAvatar } from '../components/UserAvatar'
+import { BackButton, Button, EmptyState, Spinner } from '../components/ui'
+import { api, ApiError } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { inviteLink, periodLabel, type BoardRow, type GroupDetail, type GroupPostData } from '../lib/groups'
+import { durationLabel } from '../lib/run'
+
+type Tab = 'placar' | 'treinos' | 'sobre'
+const TABS: [Tab, string][] = [['placar', 'Placar'], ['treinos', 'Treinos'], ['sobre', 'Sobre']]
+const MEDAL = ['🥇', '🥈', '🥉']
+
+/** Um grupo: placar (1 ponto por dia com treino com foto), mural de treinos e informações/convite. */
+export function GroupPage() {
+  const { id } = useParams()
+  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const tab = (TABS.find((t) => t[0] === params.get('aba'))?.[0] ?? 'placar') as Tab
+  const [group, setGroup] = useState<GroupDetail | null>(null)
+  const [period, setPeriod] = useState<'all' | 'month'>('month')
+
+  const load = useCallback(() => {
+    api<{ group: GroupDetail }>(`/groups/${id}${period === 'month' ? '?periodo=mes' : ''}`)
+      .then((r) => setGroup(r.group))
+      .catch(() => {
+        toast({ text: 'Você não participa mais deste grupo.' })
+        navigate('/grupos', { replace: true })
+      })
+  }, [id, period, navigate, toast])
+
+  useEffect(load, [load])
+
+  if (!group) return <Spinner />
+  const setTab = (t: Tab) => setParams({ aba: t }, { replace: true })
+
+  return (
+    <div className="safe-top mx-auto max-w-lg px-5 pt-4 pb-10">
+      <header className="mb-4 flex items-center gap-3">
+        <BackButton onClick={() => navigate('/grupos')} />
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-soft text-xl">{group.emoji}</span>
+        <div className="min-w-0">
+          <h1 className="truncate text-lg leading-tight font-bold">{group.name}</h1>
+          <p className="truncate text-xs text-muted">{group.active ? periodLabel(group) : 'Desafio encerrado'}</p>
+        </div>
+      </header>
+
+      <div className="mb-4 flex justify-center gap-8 border-b border-line" role="tablist">
+        {TABS.map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`relative pb-2.5 text-sm font-bold ${tab === k ? 'text-ink' : 'text-muted'}`}>
+            {l}
+            {tab === k && <motion.span layoutId="group-tab" className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-primary" />}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'placar' && <Board group={group} period={period} setPeriod={setPeriod} />}
+      {tab === 'treinos' && <Feed group={group} onChanged={load} />}
+      {tab === 'sobre' && <About group={group} onChanged={load} />}
+    </div>
+  )
+}
+
+// ------------------------------------------------------------------ Placar
+
+function Board({ group, period, setPeriod }: { group: GroupDetail; period: 'all' | 'month'; setPeriod: (p: 'all' | 'month') => void }) {
+  const podium = group.board.slice(0, 3)
+  const rest = group.board.slice(3)
+  const me = group.me
+
+  return (
+    <div className="space-y-4">
+      {!group.ends_on && (
+        <div className="flex gap-1 rounded-xl bg-soft p-1">
+          {([['month', 'Este mês'], ['all', 'Geral']] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setPeriod(k)} className={`h-9 flex-1 rounded-lg text-sm font-semibold ${period === k ? 'bg-primary text-white' : 'text-muted'}`}>{l}</button>
+          ))}
+        </div>
+      )}
+
+      {me && me.points === 0 && (
+        <div className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">
+          <strong className="text-link">Você ainda não pontuou.</strong> <span className="text-muted">Ao terminar um treino, compartilhe com foto neste grupo.</span>
+        </div>
+      )}
+      {me && me.points > 0 && (
+        <div className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">
+          <strong className="text-link">Você está em {me.position}º</strong> com {me.points} {me.points === 1 ? 'ponto' : 'pontos'}
+          {me.gap !== null && me.gap >= 0 && <span className="text-muted"> · {me.gap === 0 ? 'empatada com quem está à frente' : `faltam ${me.gap} para o ${me.position - 1}º`}</span>}
+          {me.position === 1 && me.points > 0 && <span className="text-muted"> · na liderança! 👑</span>}
+        </div>
+      )}
+
+      {/* Pódio: 2º, 1º, 3º */}
+      <div className="flex items-end justify-center gap-3 pt-2">
+        {[podium[1], podium[0], podium[2]].map((r, i) =>
+          r ? <PodiumSpot key={r.user.id} row={r} tall={i === 1} /> : <div key={i} className="w-24" />,
+        )}
+      </div>
+
+      {rest.length > 0 && (
+        <ul className="divide-y divide-line rounded-2xl bg-surface shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)]">
+          {rest.map((r) => (
+            <BoardLine key={r.user.id} row={r} mine={r.user.id === me?.user.id} />
+          ))}
+        </ul>
+      )}
+      <p className="text-center text-xs text-muted">1 ponto por dia com treino compartilhado com foto{group.min_minutes ? ` (a partir de ${group.min_minutes} min)` : ''}.</p>
+    </div>
+  )
+}
+
+function PodiumSpot({ row, tall }: { row: BoardRow; tall: boolean }) {
+  return (
+    <div className="flex w-24 flex-col items-center text-center">
+      <span className="relative">
+        <UserAvatar user={row.user} size={tall ? 72 : 56} className="ring-4 ring-surface" />
+        <span className="absolute -right-1 -bottom-1 text-2xl">{MEDAL[row.position - 1]}</span>
+      </span>
+      <span className="mt-2 w-full truncate text-sm font-bold">{row.user.name.split(' ')[0]}</span>
+      <span className={`mt-1 flex w-full items-start justify-center rounded-t-2xl bg-gradient-to-b from-primary/25 to-primary/5 pt-2 font-display text-lg font-semibold ${tall ? 'h-20' : row.position === 2 ? 'h-14' : 'h-10'}`}>{row.points}</span>
+    </div>
+  )
+}
+
+function BoardLine({ row, mine }: { row: BoardRow; mine: boolean }) {
+  return (
+    <li className={`flex items-center gap-3 px-4 py-2.5 ${mine ? 'bg-primary/5' : ''}`}>
+      <span className="w-6 text-center text-sm font-bold text-muted">{row.position}º</span>
+      <UserAvatar user={row.user} size={36} />
+      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{row.user.name}{mine && ' (você)'}</span>
+      <span className="font-display font-semibold">{row.points}</span>
+    </li>
+  )
+}
+
+// ------------------------------------------------------------------ Mural
+
+function Feed({ group, onChanged }: { group: GroupDetail; onChanged: () => void }) {
+  const toast = useToast()
+  const [posts, setPosts] = useState<GroupPostData[] | null>(null)
+  const [more, setMore] = useState(true)
+  const [commentsOf, setCommentsOf] = useState<GroupPostData | null>(null)
+
+  const load = useCallback(
+    async (before?: number) => {
+      const r = await api<{ posts: GroupPostData[] }>(`/groups/${group.id}/posts${before ? `?antes=${before}` : ''}`)
+      setPosts((old) => (before && old ? [...old, ...r.posts] : r.posts))
+      setMore(r.posts.length === 20)
+    },
+    [group.id],
+  )
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const react = async (p: GroupPostData, emoji: string) => {
+    // Otimista: atualiza na hora
+    setPosts((l) => l?.map((x) => (x.id !== p.id ? x : { ...x, reactions: x.reactions.map((r) => (r.emoji !== emoji ? r : { ...r, mine: !r.mine, count: r.count + (r.mine ? -1 : 1) })) })) ?? null)
+    navigator.vibrate?.(15)
+    await api(`/group-posts/${p.id}/reactions`, { method: 'POST', body: { emoji } }).catch(() => load())
+  }
+
+  const menu = async (p: GroupPostData) => {
+    if (p.can_delete) {
+      if (!(await ask({ title: 'Remover este treino do grupo?', text: 'Ele sai do mural e do placar (continua no seu histórico).', confirmLabel: 'Remover', danger: true }))) return
+      await api(`/group-posts/${p.id}`, { method: 'DELETE' })
+      setPosts((l) => l?.filter((x) => x.id !== p.id) ?? null)
+      onChanged()
+      return
+    }
+    if (!(await ask({ title: 'Denunciar este treino?', text: 'Quem criou o grupo vai ver a denúncia e pode remover.', confirmLabel: 'Denunciar' }))) return
+    await api('/group-reports', { method: 'POST', body: { post_id: p.id } }).catch(() => {})
+    toast({ text: 'Denúncia enviada. Obrigada!' })
+  }
+
+  if (!posts) return <div className="h-64 animate-pulse rounded-2xl bg-soft" />
+  if (posts.length === 0) return <EmptyState title="Nenhum treino ainda" text="Ao terminar um treino, escolha este grupo em “Compartilhar nos grupos”." />
+
+  return (
+    <div className="space-y-4">
+      {posts.map((p) => (
+        <article key={p.id} className="overflow-hidden rounded-[var(--radius-card)] bg-surface shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)]">
+          <header className="flex items-center gap-3 p-3">
+            <UserAvatar user={p.user} size={36} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-bold">{p.user.name}</span>
+              <span className="block text-xs text-muted">{ago(p.created_at)}</span>
+            </span>
+            <button onClick={() => menu(p)} aria-label={p.can_delete ? 'Remover' : 'Denunciar'} className="flex size-9 items-center justify-center rounded-full text-muted active:bg-soft">
+              {p.can_delete ? <Trash2 className="size-4" /> : <MoreHorizontal className="size-5" />}
+            </button>
+          </header>
+          {p.photo_url && <img src={p.photo_url} alt={`Treino de ${p.user.name}`} loading="lazy" className="aspect-[4/5] w-full object-cover" />}
+          <div className="space-y-2 p-3">
+            <p className="font-bold">{p.workout.name}</p>
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+              <span className="flex items-center gap-1"><Timer className="size-4" /> {durationLabel(p.workout.duration_seconds)}</span>
+              {p.workout.kcal > 0 && <span className="flex items-center gap-1"><Flame className="size-4 text-coral" /> ~{p.workout.kcal} kcal</span>}
+              {p.workout.km > 0 && <span className="flex items-center gap-1"><Route className="size-4" /> {p.workout.km.toLocaleString('pt-BR')} km</span>}
+            </p>
+            {p.note && <p className="text-sm">{p.note}</p>}
+            <div className="flex items-center gap-1.5 pt-1">
+              {p.reactions.map((r) => (
+                <button key={r.emoji} onClick={() => react(p, r.emoji)} aria-pressed={r.mine} className={`flex h-9 items-center gap-1 rounded-full px-3 text-sm font-semibold active:scale-95 ${r.mine ? 'bg-primary/15 text-link ring-1 ring-primary/40' : 'bg-soft'}`}>
+                  {r.emoji} {r.count > 0 && r.count}
+                </button>
+              ))}
+              <button onClick={() => setCommentsOf(p)} className="ml-auto flex h-9 items-center gap-1.5 rounded-full bg-soft px-3 text-sm font-semibold text-muted active:scale-95">
+                <MessageCircle className="size-4" /> {p.comments_count || ''}
+              </button>
+            </div>
+          </div>
+        </article>
+      ))}
+      {more && (
+        <Button variant="ghost" onClick={() => load(posts[posts.length - 1].id)}>Ver mais</Button>
+      )}
+      <CommentsSheet
+        post={commentsOf}
+        onClose={() => setCommentsOf(null)}
+        onCount={(n) => commentsOf && setPosts((l) => l?.map((x) => (x.id === commentsOf.id ? { ...x, comments_count: n } : x)) ?? null)}
+      />
+    </div>
+  )
+}
+
+interface Comment {
+  id: number
+  body: string
+  created_at: string
+  user: { id: number; name: string; avatar_url: string | null }
+  can_delete: boolean
+}
+
+function CommentsSheet({ post, onClose, onCount }: { post: GroupPostData | null; onClose: () => void; onCount: (n: number) => void }) {
+  const toast = useToast()
+  const [comments, setComments] = useState<Comment[] | null>(null)
+  const [text, setText] = useState('')
+  const [sending, setSending] = useState(false)
+
+  useEffect(() => {
+    setComments(null)
+    setText('')
+    if (post) api<{ comments: Comment[] }>(`/group-posts/${post.id}/comments`).then((r) => setComments(r.comments))
+  }, [post])
+
+  const send = async () => {
+    if (!post || !text.trim()) return
+    setSending(true)
+    try {
+      const r = await api<{ comments: Comment[] }>(`/group-posts/${post.id}/comments`, { method: 'POST', body: { body: text.trim() } })
+      setComments(r.comments)
+      onCount(r.comments.length)
+      setText('')
+    } catch (e) {
+      toast({ text: (e as ApiError).message })
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const act = async (c: Comment) => {
+    if (c.can_delete) {
+      if (!(await ask({ title: 'Apagar comentário?', confirmLabel: 'Apagar', danger: true }))) return
+      await api(`/group-comments/${c.id}`, { method: 'DELETE' })
+      const next = comments?.filter((x) => x.id !== c.id) ?? []
+      setComments(next)
+      onCount(next.length)
+      return
+    }
+    if (!(await ask({ title: 'Denunciar comentário?', text: 'Quem criou o grupo vai ver e pode remover.', confirmLabel: 'Denunciar' }))) return
+    await api('/group-reports', { method: 'POST', body: { comment_id: c.id } }).catch(() => {})
+    toast({ text: 'Denúncia enviada. Obrigada!' })
+  }
+
+  return (
+    <Sheet open={!!post} onClose={onClose} title="Comentários">
+      <div className="space-y-3">
+        {!comments && <div className="h-20 animate-pulse rounded-2xl bg-soft" />}
+        {comments?.length === 0 && <p className="py-4 text-center text-sm text-muted">Seja a primeira pessoa a comentar 💬</p>}
+        <ul className="space-y-3">
+          {comments?.map((c) => (
+            <li key={c.id} className="flex gap-2.5">
+              <UserAvatar user={c.user} size={32} />
+              <div className="min-w-0 flex-1 rounded-2xl bg-soft px-3 py-2">
+                <p className="text-xs font-bold">{c.user.name} <span className="font-normal text-muted">· {ago(c.created_at)}</span></p>
+                <p className="text-sm break-words">{c.body}</p>
+              </div>
+              <button onClick={() => act(c)} aria-label={c.can_delete ? 'Apagar' : 'Denunciar'} className="flex size-8 shrink-0 items-center justify-center self-center text-muted">
+                {c.can_delete ? <Trash2 className="size-4" /> : <Flag className="size-4" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-center gap-2">
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && send()}
+            maxLength={500}
+            placeholder="Escreva um comentário…"
+            className="h-11 min-w-0 flex-1 rounded-2xl border border-line bg-surface px-4 outline-none focus:border-orchid"
+          />
+          <button onClick={send} disabled={!text.trim() || sending} aria-label="Enviar" className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-white disabled:opacity-40">
+            <Send className="size-5" />
+          </button>
+        </div>
+      </div>
+    </Sheet>
+  )
+}
+
+// ------------------------------------------------------------------ Sobre
+
+function About({ group, onChanged }: { group: GroupDetail; onChanged: () => void }) {
+  const toast = useToast()
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const [params] = useSearchParams()
+  const owner = group.role === 'owner'
+  const link = inviteLink(group.code)
+
+  const share = async () => {
+    const text = `Bora treinar junto? Entra no meu grupo "${group.name}" no Dieta & Treino ${group.emoji}`
+    if (navigator.share) await navigator.share({ title: group.name, text, url: link }).catch(() => {})
+    else copy()
+  }
+  const copy = async () => {
+    await navigator.clipboard?.writeText(link).catch(() => {})
+    toast({ text: 'Link copiado ✓' })
+  }
+
+  const leave = async () => {
+    const text = owner ? 'Seus treinos saem do mural e do placar. O grupo passa para outra pessoa (ou acaba, se só tiver você).' : 'Seus treinos saem do mural e do placar.'
+    if (!(await ask({ title: `Sair de ${group.name}?`, text, confirmLabel: 'Sair do grupo', danger: true }))) return
+    await api(`/groups/${group.id}/leave`, { method: 'POST' })
+    toast({ text: 'Você saiu do grupo' })
+    navigate('/grupos', { replace: true })
+  }
+
+  const remove = async (row: BoardRow) => {
+    if (!(await ask({ title: `Remover ${row.user.name}?`, text: 'Os treinos dessa pessoa saem do mural e do placar.', confirmLabel: 'Remover', danger: true }))) return
+    await api(`/groups/${group.id}/members/${row.user.id}`, { method: 'DELETE' })
+    onChanged()
+  }
+
+  const destroy = async () => {
+    if (!(await ask({ title: 'Excluir o grupo?', text: 'O grupo, o mural e o placar somem para todos. Os treinos continuam no histórico de cada pessoa.', confirmLabel: 'Excluir grupo', danger: true }))) return
+    await api(`/groups/${group.id}`, { method: 'DELETE' })
+    navigate('/grupos', { replace: true })
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Convite */}
+      <section className={`rounded-2xl p-4 text-center ${params.get('novo') ? 'bg-primary/10 ring-1 ring-primary/30' : 'bg-soft'}`}>
+        {params.get('novo') && <p className="mb-2 font-bold">Grupo criado! 🎉 Agora convide a galera</p>}
+        <p className="text-xs font-semibold text-muted">Código do grupo</p>
+        <p className="my-1 font-display text-3xl font-semibold tracking-[0.25em]">{group.code}</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Button onClick={share}><Share2 className="size-5" /> Convidar</Button>
+          <Button variant="ghost" onClick={copy}><Copy className="size-5" /> Copiar link</Button>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="mb-2 px-1 text-xs font-bold tracking-wider text-muted uppercase">Regras</h2>
+        <ul className="space-y-1.5 rounded-2xl bg-soft p-4 text-sm">
+          <li>📅 {group.ends_on ? periodLabel(group) : 'Sem data para acabar (placar do mês e geral)'}</li>
+          <li>📸 Só vale treino <strong>com foto</strong></li>
+          <li>🏅 <strong>1 ponto por dia</strong> com treino{group.min_minutes ? ` de pelo menos ${group.min_minutes} min` : ''}</li>
+          <li>🔒 No grupo aparecem só os treinos compartilhados: alimentação, peso e jejum nunca</li>
+        </ul>
+        {group.description && <p className="mt-2 px-1 text-sm text-muted">{group.description}</p>}
+      </section>
+
+      <section>
+        <h2 className="mb-2 px-1 text-xs font-bold tracking-wider text-muted uppercase">Participantes ({group.board.length})</h2>
+        <ul className="divide-y divide-line rounded-2xl bg-soft">
+          {[...group.board].sort((a, b) => a.user.name.localeCompare(b.user.name)).map((r) => (
+            <li key={r.user.id} className="flex items-center gap-3 px-4 py-2.5">
+              <UserAvatar user={r.user} size={32} />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                {r.user.name}
+                {r.user.id === group.owner_id && <span className="ml-1.5 text-xs font-normal text-muted">· criou o grupo</span>}
+              </span>
+              {owner && r.user.id !== user?.id && (
+                <button onClick={() => remove(r)} aria-label={`Remover ${r.user.name}`} className="flex size-8 items-center justify-center text-muted"><UserMinus className="size-4" /></button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="space-y-1 pt-2">
+        <button onClick={leave} className="flex w-full items-center justify-center gap-2 py-2 text-sm font-semibold text-muted"><LogOut className="size-4" /> Sair do grupo</button>
+        {owner && <button onClick={destroy} className="flex w-full items-center justify-center gap-2 py-2 text-sm font-semibold text-danger"><Trash2 className="size-4" /> Excluir grupo</button>}
+      </div>
+    </div>
+  )
+}
+
+/** "agora", "há 5 min", "há 3 h", "ontem", "12 nov" */
+function ago(iso: string) {
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
+  if (min < 1) return 'agora'
+  if (min < 60) return `há ${min} min`
+  if (min < 24 * 60) return `há ${Math.round(min / 60)} h`
+  if (min < 48 * 60) return 'ontem'
+  return new Date(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '')
+}

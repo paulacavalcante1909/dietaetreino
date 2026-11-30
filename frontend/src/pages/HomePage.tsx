@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronDown, ChevronLeft, ChevronRight, Droplet, Dumbbell, Flame, Pencil, Scale, Utensils } from 'lucide-react'
+import { ChartLine, ChevronDown, ChevronLeft, ChevronRight, Droplet, Dumbbell, Flame, Pencil, Scale, Utensils } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
@@ -8,6 +8,7 @@ import { FirstSteps } from '../components/FirstSteps'
 import { WelcomeTour } from '../components/WelcomeTour'
 import { RemindersPrompt } from '../components/RemindersPrompt'
 import { FastingCard } from '../components/FastingCard'
+import { GroupsCard } from '../components/GroupsCard'
 import { EntrySheet } from '../components/EntrySheet'
 import { MealCard } from '../components/MealCard'
 import { fmtAmount, groupByName, NUTRIENTS, RankBars } from '../components/NutrientBreakdown'
@@ -96,6 +97,10 @@ export function HomePage() {
           </p>
           <h1 className="text-2xl font-extrabold first-letter:uppercase">{dayLabel(date)}</h1>
         </div>
+        {/* Progresso saiu da barra (lugar dos Grupos): atalho aqui */}
+        <Link to="/progresso" aria-label="Progresso" className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full bg-soft text-link active:scale-90">
+          <ChartLine className="size-5" />
+        </Link>
       </header>
 
       {/* Faixa da semana: toque no dia; pontinho = dia com registro */}
@@ -133,6 +138,12 @@ export function HomePage() {
               {date === isoDate() && (
                 <motion.div variants={item} className="empty:hidden">
                   <RemindersPrompt day={day} />
+                </motion.div>
+              )}
+              {/* Grupos: minha posição no desafio ativo */}
+              {date === isoDate() && (
+                <motion.div variants={item} className="empty:hidden">
+                  <GroupsCard />
                 </motion.div>
               )}
               {/* Jejum (só para quem ativou) */}

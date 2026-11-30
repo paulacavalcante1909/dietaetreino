@@ -159,6 +159,14 @@ class ReminderPlanner
         return $streak;
     }
 
+    /** Está no "não perturbe" agora? (usado também pelas notificações dos grupos) */
+    public function isQuiet(NotificationSetting $s, CarbonImmutable $now): bool
+    {
+        $local = $now->setTimezone($s->timezone ?: config('app.timezone'));
+
+        return $this->quiet($local->hour * 60 + $local->minute, $s);
+    }
+
     private function quiet(int $minute, NotificationSetting $s): bool
     {
         $start = $this->minutes($s->quiet_start);

@@ -13,6 +13,7 @@ import { SetsSheet } from '../components/SetsSheet'
 import { hasDistance, isTimed, minutesOf, prescription, secondsOf } from '../lib/workout'
 import { useToast } from '../components/Toast'
 import { Alert, BackButton, Button, Mascot, Spinner } from '../components/ui'
+import { shareToGroups } from '../lib/groups'
 import { api, ApiError } from '../lib/api'
 import {
   clearRun, clock, durationLabel, loadRun, looseName, newRun, REST_OPTIONS, runPath, restDoneAlert, unlockAudio, useNow, useRun, useWakeLock,
@@ -809,7 +810,15 @@ function FinishedView({ run, setRun }: { run: RunState; setRun: SetRun }) {
       )}
 
       <div className="mt-auto space-y-3 pt-8">
-        <Button onClick={() => leave('/')} disabled={!run.sessionId && !run.sessionRef} loading={saving}>
+        <Button
+          onClick={() => {
+            const id = run.sessionId
+            leave('/')
+            if (id) window.setTimeout(() => shareToGroups(id), 300)
+          }}
+          disabled={!run.sessionId && !run.sessionRef}
+          loading={saving}
+        >
           <Check className="size-5" strokeWidth={3} /> Concluir
         </Button>
         <Button

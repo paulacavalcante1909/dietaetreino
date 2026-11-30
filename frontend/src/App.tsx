@@ -27,6 +27,10 @@ import { CardioTimerPage } from './pages/CardioTimerPage'
 import { RemindersPage } from './pages/RemindersPage'
 import { TemplatesPage } from './pages/TemplatesPage'
 import { FastingPage } from './pages/FastingPage'
+import { ShareGroupsHost } from './components/ShareGroupsHost'
+import { GroupsPage } from './pages/GroupsPage'
+import { GroupPage } from './pages/GroupPage'
+import { InvitePage } from './pages/InvitePage'
 import { WorkoutsPage } from './pages/WorkoutsPage'
 
 /** Exige login; sem meta definida, manda para o onboarding. */
@@ -84,6 +88,8 @@ export default function App() {
             <Route path="/treinos/fichas-prontas" element={<Private><TemplatesPage /></Private>} />
             <Route path="/treinos/:id" element={<Private><WorkoutPage /></Private>} />
             <Route path="/treinos/:id/iniciar" element={<Private><WorkoutSessionPage /></Private>} />
+            <Route path="/g/:code" element={<InvitePage />} />
+            <Route path="/grupos/:id" element={<Private><GroupPage /></Private>} />
             <Route path="/jejum" element={<Private><FastingPage /></Private>} />
             <Route path="/lembretes" element={<Private><RemindersPage /></Private>} />
             <Route path="/cardio/:slug" element={<Private><CardioTimerPage /></Private>} />
@@ -97,12 +103,15 @@ export default function App() {
             <Route element={<Private><Layout /></Private>}>
               <Route path="/" element={<HomePage />} />
               <Route path="/treinos" element={<WorkoutsPage />} />
+              <Route path="/grupos" element={<GroupsPage />} />
               <Route path="/progresso" element={<ProgressPage />} />
               <Route path="/ajustes" element={<SettingsPage />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          {/* "Compartilhar nos grupos" ao terminar um treino, em qualquer tela */}
+          <ShareGroupsHost />
         </BrowserRouter>
         <DialogHost />
       </ToastProvider>

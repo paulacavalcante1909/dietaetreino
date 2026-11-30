@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChartLine, Check, Droplet, Dumbbell, House, Plus, Scale, Settings, Utensils, type LucideIcon } from 'lucide-react'
+import { Check, Droplet, Dumbbell, House, Plus, Scale, Settings, Users, Utensils, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { Sheet } from './Sheet'
@@ -14,7 +14,7 @@ const tabs = [
   { to: '/', label: 'Hoje', icon: House },
   { to: '/treinos', label: 'Treinos', icon: Dumbbell },
   null, // espaço do botão central "+"
-  { to: '/progresso', label: 'Progresso', icon: ChartLine },
+  { to: '/grupos', label: 'Grupos', icon: Users },
   { to: '/ajustes', label: 'Ajustes', icon: Settings },
 ]
 
@@ -35,6 +35,12 @@ export function Layout() {
   const mainRef = useRef<HTMLElement>(null)
   const [quick, setQuick] = useState(false)
   const [train, setTrain] = useState(false)
+
+  const navigate = useNavigate()
+  useEffect(() => {
+    const invite = localStorage.getItem('dt_invite')
+    if (invite) navigate(`/g/${invite}`)
+  }, [navigate])
 
   useEffect(() => {
     if (sessionStorage.getItem(REOPEN_TRAIN)) {

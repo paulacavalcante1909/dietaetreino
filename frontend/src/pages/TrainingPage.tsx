@@ -1,5 +1,5 @@
 import { ask } from '../components/Dialog'
-import { Camera, Download, Dumbbell, Flame, Pencil, Route, Share2, Timer, Trash2 } from 'lucide-react'
+import { Camera, Download, Dumbbell, Flame, Pencil, Route, Share2, Timer, Trash2, Users } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTheme } from '../lib/theme'
@@ -8,6 +8,7 @@ import { SessionEditor } from '../components/SessionEditor'
 import { ExerciseRow, exerciseLine } from '../components/SessionSummary'
 import { useToast } from '../components/Toast'
 import { Alert, BackButton, Button, Spinner } from '../components/ui'
+import { shareToGroups } from '../lib/groups'
 import { api, ApiError, apiUpload } from '../lib/api'
 import { parseIso } from '../lib/date'
 import { compressImage } from '../lib/image'
@@ -174,6 +175,10 @@ export function TrainingPage() {
           </Button>
         </div>
       )}
+
+      <button onClick={() => shareToGroups(session.id, true)} className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-soft text-sm font-bold text-link active:scale-[0.98]">
+        <Users className="size-4" /> Compartilhar nos grupos
+      </button>
 
       {/* Números */}
       <div className={`mt-5 grid gap-2 text-center ${st.km > 0 ? 'grid-cols-4' : 'grid-cols-3'}`}>

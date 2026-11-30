@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Bell, BellOff, ChevronRight, Droplet, Dumbbell, Hourglass, Moon, Plus, Scale, Share, UtensilsCrossed, X } from 'lucide-react'
+import { Bell, BellOff, ChevronRight, Droplet, Dumbbell, Hourglass, Moon, Plus, Scale, Share, Users, UtensilsCrossed, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useToast } from '../components/Toast'
@@ -23,6 +23,9 @@ interface Settings {
   night_summary: boolean
   fast_done: boolean
   window_closing: boolean
+  group_activity: boolean
+  group_overtaken: boolean
+  group_posts: boolean
   quiet_start: string
   quiet_end: string
   daily_limit: number
@@ -183,6 +186,12 @@ export function RemindersPage() {
         <Section icon={<Hourglass className="size-4" />} title="Jejum">
           <ToggleRow label="Meta de jejum concluída" hint="Só para quem ativou o jejum" value={s.fast_done} onChange={(v) => set('fast_done', v)} />
           <ToggleRow label="Janela fechando" hint="30 min antes do fim da janela de alimentação" value={s.window_closing} onChange={(v) => set('window_closing', v)} />
+        </Section>
+
+        <Section icon={<Users className="size-4" />} title="Grupos">
+          <ToggleRow label="Reações e comentários" hint="No seu treino compartilhado" value={s.group_activity} onChange={(v) => set('group_activity', v)} />
+          <ToggleRow label="Passaram você no placar" hint="Quando alguém fica à sua frente" value={s.group_overtaken} onChange={(v) => set('group_overtaken', v)} />
+          <ToggleRow label="Cada treino novo no grupo" hint="Pode ser muita notificação em grupo grande" value={s.group_posts} onChange={(v) => set('group_posts', v)} />
         </Section>
 
         <Section icon={<Moon className="size-4" />} title="Sem exagero">

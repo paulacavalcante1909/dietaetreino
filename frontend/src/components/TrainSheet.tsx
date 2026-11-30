@@ -6,6 +6,7 @@ import { api, ApiError, apiUpload } from '../lib/api'
 import { compressImage } from '../lib/image'
 import { enqueue, flush, isOffline } from '../lib/outbox'
 import { isoDate, parseIso } from '../lib/date'
+import { shareToGroups } from '../lib/groups'
 import { CARDIO, clock, elapsedMs, loadCardio, takeTrainPrefill, type CardioSlug } from '../lib/cardio'
 import { loadRun, runPath, useNow } from '../lib/run'
 import type { Exercise, Workout, WorkoutSessionData } from '../lib/types'
@@ -101,6 +102,7 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
   /** Depois de registrar: fecha, atualiza as telas e oferece desfazer ou ajustar. */
   const registered = (s: WorkoutSessionData) => {
     onClose()
+    window.setTimeout(() => shareToGroups(s.id), 450) // depois que a folha fecha
     notifyChanged()
     navigator.vibrate?.([40, 60, 40])
     toast({

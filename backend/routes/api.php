@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\ExerciseController;
 use App\Http\Controllers\Api\FastingController;
 use App\Http\Controllers\Api\FoodController;
 use App\Http\Controllers\Api\GoalController;
+use App\Http\Controllers\Api\GroupController;
 use App\Http\Controllers\Api\MealController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PasswordResetController;
@@ -136,6 +137,24 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Água
     Route::post('/water', [WaterController::class, 'store']);
+    Route::get('/groups', [GroupController::class, 'index']);
+    Route::post('/groups', [GroupController::class, 'store']);
+    Route::post('/groups/join', [GroupController::class, 'join'])->middleware('throttle:20,1');
+    Route::post('/groups/share', [GroupController::class, 'share']);
+    Route::get('/groups/invite/{code}', [GroupController::class, 'preview'])->middleware('throttle:30,1');
+    Route::get('/groups/{group}', [GroupController::class, 'show']);
+    Route::put('/groups/{group}', [GroupController::class, 'update']);
+    Route::delete('/groups/{group}', [GroupController::class, 'destroy']);
+    Route::post('/groups/{group}/leave', [GroupController::class, 'leave']);
+    Route::delete('/groups/{group}/members/{user}', [GroupController::class, 'removeMember']);
+    Route::get('/groups/{group}/posts', [GroupController::class, 'posts']);
+    Route::delete('/group-posts/{post}', [GroupController::class, 'deletePost']);
+    Route::post('/group-posts/{post}/reactions', [GroupController::class, 'react']);
+    Route::get('/group-posts/{post}/comments', [GroupController::class, 'comments']);
+    Route::post('/group-posts/{post}/comments', [GroupController::class, 'comment'])->middleware('throttle:30,1');
+    Route::delete('/group-comments/{comment}', [GroupController::class, 'deleteComment']);
+    Route::post('/group-reports', [GroupController::class, 'report'])->middleware('throttle:10,1');
+    Route::get('/workout-sessions/{session}/groups', [GroupController::class, 'sharedIn']);
     Route::get('/fasting', [FastingController::class, 'show']);
     Route::put('/fasting', [FastingController::class, 'update']);
     Route::post('/fasting/markers', [FastingController::class, 'mark']);

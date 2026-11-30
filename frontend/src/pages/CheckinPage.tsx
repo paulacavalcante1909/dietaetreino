@@ -8,6 +8,7 @@ import { notifyChanged } from '../components/Layout'
 import { useToast } from '../components/Toast'
 import { Alert, BackButton, Button, Mascot, Spinner } from '../components/ui'
 import { api, ApiError, apiUpload } from '../lib/api'
+import { shareToGroups } from '../lib/groups'
 import { compressImage } from '../lib/image'
 import type { Exercise, Workout, WorkoutSessionData } from '../lib/types'
 import { ExerciseImage } from '../components/ExerciseImage'
@@ -113,12 +114,18 @@ export function CheckinPage() {
           toast({ text: 'Treino removido' })
         }).catch(() => {}) }
       : undefined
+    // Depois de sair: oferece compartilhar nos grupos (se houver grupo ativo)
+    const share = () => savedSessionId && window.setTimeout(() => shareToGroups(savedSessionId), 300)
     if ([3, 7, 14, 30, 50, 100].includes(streak) && !photoOnly) {
       setCelebrate(streak)
-      setTimeout(leave, 2600)
+      setTimeout(() => {
+        leave()
+        share()
+      }, 2600)
     } else {
       toast({ text: photoOnly ? (photo ? 'Foto adicionada ao treino 📸' : 'Anotação salva ✓') : 'Treino registrado! 🔥', action: undo })
       leave()
+      share()
     }
   }
 

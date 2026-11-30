@@ -2,7 +2,7 @@ import { ask } from '../components/Dialog'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Bell, BookOpen, ChevronRight, Dumbbell, Hourglass, Info, KeyRound, ListOrdered, LogOut, RefreshCw, ShieldCheck, Target, Trash2, UserRound, type LucideIcon } from 'lucide-react'
+import { Bell, BookOpen, ChartLine, ChevronRight, Dumbbell, Hourglass, Info, KeyRound, ListOrdered, LogOut, RefreshCw, ShieldCheck, Target, Trash2, UserRound, type LucideIcon } from 'lucide-react'
 import { AvatarEditor } from '../components/Avatar'
 import { Alert, Button, Card, Field, PasswordField } from '../components/ui'
 import { api, ApiError } from '../lib/api'
@@ -158,6 +158,10 @@ export function SettingsPage() {
         />
       </Group>
       <WeeklyGoalSheet open={goalOpen} onClose={() => setGoalOpen(false)} value={user?.weekly_workout_goal ?? 3} />
+
+      <Group title="Acompanhamento">
+        <LinkRow to="/progresso" icon={ChartLine} title="Progresso" hint="Semana, alimentos, treinos e peso" />
+      </Group>
 
       <Group title="Jejum">
         <LinkRow to="/jejum" icon={Hourglass} title="Jejum intermitente" hint="Começa e termina sozinho com seus registros" />
