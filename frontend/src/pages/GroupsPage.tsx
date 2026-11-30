@@ -33,13 +33,13 @@ export function GroupsPage() {
           <Plus className="size-5" /> Criar grupo
         </Button>
         <Button variant="ghost" onClick={() => setJoining(true)}>
-          <KeyRound className="size-5" /> Tenho um código
+          <KeyRound className="size-5" /> Entrar
         </Button>
       </div>
 
       {!groups && <div className="h-28 animate-pulse rounded-2xl bg-soft" />}
       {groups?.length === 0 && (
-        <EmptyState title="Treinar junto motiva mais" text="Crie um desafio com amigas e amigos: cada treino registrado com foto vale 1 ponto por dia, e o placar mostra quem está treinando mais." />
+        <EmptyState title="Treinar junto motiva mais" text="Crie um desafio com amigas e amigos: cada treino registrado com foto vale ponto, e o placar mostra quem está treinando mais." />
       )}
 
       {active.length > 0 && <GroupList title="Ativos" groups={active} onOpen={(id) => navigate(`/grupos/${id}`)} />}
@@ -91,6 +91,7 @@ function CreateGroupSheet({ open, onClose, onCreated }: { open: boolean; onClose
   const [start, setStart] = useState(today)
   const [end, setEnd] = useState(monthEnd)
   const [minMinutes, setMinMinutes] = useState(0)
+  const [scoring, setScoring] = useState<'day' | 'workout'>('day')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
 
@@ -100,7 +101,7 @@ function CreateGroupSheet({ open, onClose, onCreated }: { open: boolean; onClose
     setSaving(true)
     setError(null)
     try {
-      const r = await api<{ group: GroupDetail }>('/groups', { method: 'POST', body: { name: name.trim(), emoji, starts_on: range[0], ends_on: range[1], min_minutes: minMinutes } })
+      const r = await api<{ group: GroupDetail }>('/groups', { method: 'POST', body: { name: name.trim(), emoji, starts_on: range[0], ends_on: range[1], min_minutes: minMinutes, scoring } })
       onClose()
       onCreated(r.group)
     } catch (e) {
@@ -142,6 +143,15 @@ function CreateGroupSheet({ open, onClose, onCreated }: { open: boolean; onClose
           {period === 'none' && <p className="mt-1.5 text-xs text-muted">O placar mostra o mês atual e o geral.</p>}
         </div>
         <div>
+          <p className="mb-1.5 text-sm font-medium text-muted">Como pontua</p>
+          <div className="flex gap-1 rounded-xl bg-soft p-1">
+            {([['day', '1 ponto por dia'], ['workout', 'Cada treino conta']] as const).map(([k, l]) => (
+              <button key={k} onClick={() => setScoring(k)} className={`h-9 flex-1 rounded-lg text-sm font-semibold ${scoring === k ? 'bg-primary text-white' : 'text-muted'}`}>{l}</button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-muted">{scoring === 'day' ? 'Vários treinos no mesmo dia valem 1 ponto.' : 'Musculação de manhã + corrida à noite = 2 pontos.'} Dá para mudar depois.</p>
+        </div>
+        <div>
           <p className="mb-1.5 text-sm font-medium text-muted">Treino conta a partir de</p>
           <div className="flex gap-1 rounded-xl bg-soft p-1">
             {[0, 20, 30, 45].map((m) => (
@@ -149,7 +159,7 @@ function CreateGroupSheet({ open, onClose, onCreated }: { open: boolean; onClose
             ))}
           </div>
         </div>
-        <p className="rounded-2xl bg-soft p-3 text-xs text-muted">Regras: cada treino compartilhado <strong className="text-ink">com foto</strong> vale <strong className="text-ink">1 ponto</strong>, no máximo 1 por dia. Só os treinos aparecem no grupo: alimentação, peso e jejum nunca.</p>
+        <p className="rounded-2xl bg-soft p-3 text-xs text-muted">Só vale treino compartilhado <strong className="text-ink">com foto</strong>. Só os treinos aparecem no grupo: alimentação, peso e jejum nunca.</p>
         <Button onClick={create} loading={saving} disabled={!name.trim()}>Criar e convidar</Button>
       </div>
     </Sheet>
@@ -176,7 +186,7 @@ function JoinSheet({ open, onClose, onJoined }: { open: boolean; onClose: () => 
     }
   }
   return (
-    <Sheet open={open} onClose={onClose} title="Entrar com código">
+    <Sheet open={open} onClose={onClose} title="Entrar em um grupo">
       <div className="space-y-4">
         {error && <Alert>{error.field('code') ?? error.message}</Alert>}
         <Field

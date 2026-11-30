@@ -82,6 +82,9 @@
 
 1. **Lugar:** aba **Grupos** na barra de baixo, no lugar de Progresso (que vira atalho na tela inicial e em Ajustes).
 2. **Foto obrigatória** para compartilhar no grupo (sem foto, o treino não entra).
-3. **Pontuação:** treinos registrados, **no máximo 1 ponto por dia** por pessoa.
+3. **Pontuação:** treinos registrados. **A dona do grupo escolhe a regra** (ao criar e depois, em Sobre): **1 ponto por dia** (padrão) ou **cada treino conta**. Mudar recalcula o placar.
 4. **Mural:** reações (💪 🔥 👏) **e comentários** já na fase 1, com denunciar/remover.
 5. **Nome da área:** Grupos.
+6. **Placar:** lista de cards (posição, foto, nome, pontos); 1º, 2º e 3º com medalha na foto e anel dourado/prata/bronze.
+7. **Denúncias:** vão para a dona do grupo (notificação) e aparecem em **Sobre → Denúncias**, com o conteúdo e os botões **Remover** e **Ignorar**.
+8. **Notificações:** "fulana treinou" e "fulana passou você no placar" ligadas por padrão (podem ser desligadas em Lembretes).

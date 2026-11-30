@@ -6,7 +6,9 @@ use App\Models\Checkin;
 use App\Models\Group;
 use App\Models\User;
 use App\Models\WorkoutSession;
+use App\Services\PushSender;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 class GroupControllerTest extends TestCase
@@ -120,5 +122,74 @@ class GroupControllerTest extends TestCase
         $this->assertSame($bia->id, $group->owner_id);
         $this->assertSame(0, $group->posts()->count());
         $this->actingAs($bia)->getJson("/api/groups/{$g['id']}")->assertJsonPath('group.role', 'owner');
+    }
+
+    public function test_members_are_notified_when_someone_posts_and_when_they_are_overtaken(): void
+    {
+        $this->travelTo('2026-11-25 10:00');
+        $sent = [];
+        $this->mock(PushSender::class, function (MockInterface $m) use (&$sent) {
+            $m->shouldReceive('send')->andReturnUsing(function (User $to, array $msg) use (&$sent) {
+                $sent[] = [$to->name, $msg['title']];
+
+                return 1;
+            });
+        });
+
+        $ana = User::factory()->create(['name' => 'Ana']);
+        $bia = User::factory()->create(['name' => 'Bia']);
+        $g = $this->group($ana);
+        $this->actingAs($bia)->postJson('/api/groups/join', ['code' => $g['code']]);
+        $this->actingAs($ana)->postJson('/api/groups/share', ['session_id' => $this->workout($ana, '2026-11-24')->id, 'group_ids' => [$g['id']]]);
+
+        // Bia: 2 dias de treino -> passa a Ana (1 ponto)
+        $this->actingAs($bia)->postJson('/api/groups/share', ['session_id' => $this->workout($bia, '2026-11-24')->id, 'group_ids' => [$g['id']]]);
+        $this->actingAs($bia)->postJson('/api/groups/share', ['session_id' => $this->workout($bia, '2026-11-25')->id, 'group_ids' => [$g['id']]]);
+
+        $this->assertContains(['Ana', '🏃 Bia passou você no placar'], $sent);
+        $this->assertContains(['Ana', '💪 Bia treinou'], $sent);
+        $this->assertNotContains(['Bia', '💪 Bia treinou'], $sent); // quem postou não recebe o próprio aviso
+    }
+
+    public function test_owner_chooses_between_one_point_per_day_and_one_per_workout(): void
+    {
+        $this->travelTo('2026-11-25 10:00');
+        $ana = User::factory()->create();
+        $g = $this->group($ana);
+        foreach ([$this->workout($ana, '2026-11-24'), $this->workout($ana, '2026-11-24'), $this->workout($ana, '2026-11-25')] as $w) {
+            $this->actingAs($ana)->postJson('/api/groups/share', ['session_id' => $w->id, 'group_ids' => [$g['id']]]);
+        }
+        $this->assertSame(2, $this->actingAs($ana)->getJson("/api/groups/{$g['id']}")->json('group.board.0.points'));
+
+        // A dona muda a regra: cada treino conta
+        $this->actingAs($ana)->putJson("/api/groups/{$g['id']}", ['scoring' => 'workout'])->assertOk()->assertJsonPath('group.scoring', 'workout');
+        $this->assertSame(3, $this->actingAs($ana)->getJson("/api/groups/{$g['id']}")->json('group.board.0.points'));
+    }
+
+    public function test_owner_sees_reports_and_can_dismiss_or_remove(): void
+    {
+        $this->travelTo('2026-11-25 10:00');
+        $ana = User::factory()->create();
+        $bia = User::factory()->create(['name' => 'Bia']);
+        $g = $this->group($ana);
+        $this->actingAs($bia)->postJson('/api/groups/join', ['code' => $g['code']]);
+        $this->actingAs($bia)->postJson('/api/groups/share', ['session_id' => $this->workout($bia, '2026-11-25')->id, 'group_ids' => [$g['id']]]);
+        $post = $this->actingAs($ana)->getJson("/api/groups/{$g['id']}/posts")->json('posts.0');
+        $this->actingAs($ana)->postJson("/api/group-posts/{$post['id']}/comments", ['body' => 'comentário ruim']);
+        $comment = $this->actingAs($ana)->getJson("/api/group-posts/{$post['id']}/comments")->json('comments.0');
+
+        $this->actingAs($bia)->postJson('/api/group-reports', ['comment_id' => $comment['id'], 'reason' => 'ofensivo'])->assertCreated();
+        $this->actingAs($ana)->postJson('/api/group-reports', ['post_id' => $post['id']])->assertCreated();
+
+        $this->actingAs($bia)->getJson("/api/groups/{$g['id']}/reports")->assertForbidden(); // só a dona
+        $this->actingAs($ana)->getJson("/api/groups/{$g['id']}")->assertJsonPath('group.reports_count', 2);
+        $reports = $this->actingAs($ana)->getJson("/api/groups/{$g['id']}/reports")->assertOk()->json('reports');
+        $this->assertSame(['post', 'comment'], array_column($reports, 'kind'));
+        $this->assertSame('ofensivo', $reports[1]['reason']);
+
+        // Ignorar o do post; remover o comentário (a denúncia some junto)
+        $this->actingAs($ana)->postJson("/api/groups/{$g['id']}/reports/{$reports[0]['id']}/dismiss")->assertOk();
+        $this->actingAs($ana)->deleteJson("/api/group-comments/{$comment['id']}")->assertOk();
+        $this->actingAs($ana)->getJson("/api/groups/{$g['id']}/reports")->assertJsonCount(0, 'reports');
     }
 }

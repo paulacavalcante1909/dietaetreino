@@ -6,10 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** Grupo/desafio: placar por treinos registrados (máx. 1 por dia, com foto) no período. */
+/** Grupo/desafio: placar por treinos registrados com foto no período (1 ponto por dia ou cada treino, conforme a regra). */
 class Group extends Model
 {
-    protected $fillable = ['name', 'emoji', 'description', 'starts_on', 'ends_on', 'min_minutes'];
+    public const SCORING = ['day', 'workout'];
+
+    protected $fillable = ['name', 'emoji', 'description', 'starts_on', 'ends_on', 'min_minutes', 'scoring'];
 
     protected $hidden = ['updated_at'];
 

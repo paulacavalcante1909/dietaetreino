@@ -5,7 +5,7 @@ import { useToast } from '../components/Toast'
 import { Button, Logo, Spinner } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { PENDING_INVITE, periodLabel } from '../lib/groups'
+import { PENDING_INVITE, periodLabel, scoringLabel } from '../lib/groups'
 
 interface Preview {
   id: number
@@ -14,6 +14,7 @@ interface Preview {
   description: string | null
   code: string
   min_minutes: number
+  scoring: 'day' | 'workout'
   starts_on: string
   ends_on: string | null
   members_count: number
@@ -83,7 +84,7 @@ export function InvitePage() {
       <ul className="w-full space-y-1.5 rounded-2xl bg-soft p-4 text-left text-sm">
         <li className="flex items-center gap-2"><Users className="size-4 text-link" /> {group.members_count} {group.members_count === 1 ? 'participante' : 'participantes'}</li>
         <li>📅 {periodLabel(group)}</li>
-        <li>📸 Vale treino com foto · 🏅 1 ponto por dia{group.min_minutes ? ` (a partir de ${group.min_minutes} min)` : ''}</li>
+        <li>📸 Vale treino com foto · 🏅 {scoringLabel(group.scoring, group.min_minutes)}</li>
         <li>🔒 O grupo só vê os treinos que você compartilhar</li>
       </ul>
       <Button onClick={join} loading={joining}>Participar</Button>

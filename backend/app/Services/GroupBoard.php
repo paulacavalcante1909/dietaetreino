@@ -8,7 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Placar do grupo: treinos compartilhados, no máximo 1 ponto por dia por pessoa,
+ * Placar do grupo: treinos compartilhados (regra do grupo: 1 ponto por dia ou cada treino conta),
  * só treino com foto e (se houver regra) com o mínimo de minutos, dentro do período.
  * Empate: fica na frente quem chegou primeiro àquela pontuação.
  */
@@ -22,17 +22,20 @@ class GroupBoard
     {
         [$from, $to] = $this->range($group, $period);
 
-        $days = DB::table('group_posts as p')
+        $rows = DB::table('group_posts as p')
             ->join('workout_sessions as s', 's.id', '=', 'p.session_id')
             ->join('checkins as c', fn ($j) => $j->on('c.session_id', '=', 's.id')->whereNotNull('c.photo_path'))
             ->where('p.group_id', $group->id)
             ->whereBetween('s.date', [$from, $to])
             ->where('s.duration_seconds', '>=', $group->min_minutes * 60)
-            ->groupBy('p.user_id', 's.date')
-            ->select('p.user_id', 's.date', DB::raw('MIN(p.created_at) as first_at'))
+            ->select('p.user_id', 's.date', 'p.created_at')
             ->get();
 
-        $scores = $days->groupBy('user_id')->map(fn ($d) => ['points' => $d->count(), 'reached_at' => $d->max('first_at')]);
+        // "day": vários treinos no mesmo dia valem 1 ponto (conta o primeiro); "workout": cada treino vale 1
+        $points = $group->scoring === 'workout'
+            ? $rows
+            : $rows->groupBy(fn ($r) => $r->user_id.'|'.$r->date)->map(fn ($d) => $d->sortBy('created_at')->first())->values();
+        $scores = $points->groupBy('user_id')->map(fn ($d) => ['points' => $d->count(), 'reached_at' => $d->max('created_at')]);
 
         $rows = $group->members()->with('user:id,name,avatar_path')->get()
             ->map(fn (GroupMember $m) => [

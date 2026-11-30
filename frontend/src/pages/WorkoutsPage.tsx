@@ -226,12 +226,12 @@ export function WorkoutsPage() {
       )}
 
       {workouts && workouts.length > 0 && (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-2">
           <Button variant="ghost" onClick={create} loading={creating}>
             <Plus className="size-5" /> Novo treino
           </Button>
           <Button variant="ghost" onClick={() => navigate('/treinos/fichas-prontas')}>
-            <LayoutList className="size-5" /> Fichas prontas
+            <LayoutList className="size-5" /> Usar uma ficha pronta
           </Button>
         </div>
       )}

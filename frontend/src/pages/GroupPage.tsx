@@ -9,7 +9,7 @@ import { UserAvatar } from '../components/UserAvatar'
 import { BackButton, Button, EmptyState, Spinner } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { inviteLink, periodLabel, type BoardRow, type GroupDetail, type GroupPostData } from '../lib/groups'
+import { inviteLink, periodLabel, scoringLabel, type BoardRow, type GroupDetail, type GroupPostData } from '../lib/groups'
 import { durationLabel } from '../lib/run'
 
 type Tab = 'placar' | 'treinos' | 'sobre'
@@ -70,12 +70,12 @@ export function GroupPage() {
 // ------------------------------------------------------------------ Placar
 
 function Board({ group, period, setPeriod }: { group: GroupDetail; period: 'all' | 'month'; setPeriod: (p: 'all' | 'month') => void }) {
-  const podium = group.board.slice(0, 3)
-  const rest = group.board.slice(3)
   const me = group.me
 
   return (
     <div className="space-y-4">
+      <ChallengeProgress group={group} />
+
       {!group.ends_on && (
         <div className="flex gap-1 rounded-xl bg-soft p-1">
           {([['month', 'Este mês'], ['all', 'Geral']] as const).map(([k, l]) => (
@@ -97,45 +97,83 @@ function Board({ group, period, setPeriod }: { group: GroupDetail; period: 'all'
         </div>
       )}
 
-      {/* Pódio: 2º, 1º, 3º */}
-      <div className="flex items-end justify-center gap-3 pt-2">
-        {[podium[1], podium[0], podium[2]].map((r, i) =>
-          r ? <PodiumSpot key={r.user.id} row={r} tall={i === 1} /> : <div key={i} className="w-24" />,
-        )}
+      <ul className="space-y-2">
+        {group.board.map((r) => (
+          <BoardCard key={r.user.id} row={r} mine={r.user.id === me?.user.id} />
+        ))}
+      </ul>
+      <p className="text-center text-xs text-muted">{scoringLabel(group.scoring, group.min_minutes)} · só vale treino com foto.</p>
+    </div>
+  )
+}
+
+/** Barra do desafio: em que dia está e quantos faltam (grupo sem fim: o mês do placar) */
+function ChallengeProgress({ group }: { group: GroupDetail }) {
+  const day = (d: string) => new Date(`${d}T12:00`).getTime()
+  const today = new Date()
+  today.setHours(12, 0, 0, 0)
+  const now = today.getTime()
+  let start = day(group.starts_on)
+  let end = group.ends_on ? day(group.ends_on) : 0
+  if (!group.ends_on) {
+    // Sem fim: acompanha o mês atual (placar do mês)
+    start = Math.max(start, new Date(today.getFullYear(), today.getMonth(), 1, 12).getTime())
+    end = new Date(today.getFullYear(), today.getMonth() + 1, 0, 12).getTime()
+  }
+  const total = Math.round((end - start) / 864e5) + 1
+  const current = Math.round((now - start) / 864e5) + 1
+  const left = Math.round((end - now) / 864e5)
+
+  const notStarted = current < 1
+  const ended = current > total
+  const pct = notStarted ? 0 : ended ? 100 : (current / total) * 100
+
+  const title = notStarted
+    ? `Começa em ${1 - current} ${1 - current === 1 ? 'dia' : 'dias'}`
+    : ended
+      ? 'Desafio encerrado 🏁'
+      : `Dia ${current} de ${total}`
+  const right = notStarted || ended ? '' : left === 0 ? 'último dia!' : `faltam ${left} ${left === 1 ? 'dia' : 'dias'}`
+
+  return (
+    <div className="rounded-2xl bg-surface p-4 shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)]">
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <span className="font-bold">{title}{!group.ends_on && !ended && <span className="font-normal text-muted"> do mês</span>}</span>
+        {right && <span className={`text-sm font-semibold ${left <= 3 ? 'text-coral' : 'text-link'}`}>{right}</span>}
       </div>
-
-      {rest.length > 0 && (
-        <ul className="divide-y divide-line rounded-2xl bg-surface shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)]">
-          {rest.map((r) => (
-            <BoardLine key={r.user.id} row={r} mine={r.user.id === me?.user.id} />
-          ))}
-        </ul>
-      )}
-      <p className="text-center text-xs text-muted">1 ponto por dia com treino compartilhado com foto{group.min_minutes ? ` (a partir de ${group.min_minutes} min)` : ''}.</p>
+      <div className="h-3 overflow-hidden rounded-full bg-soft" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={Math.min(Math.max(current, 0), total)} aria-label={title}>
+        <motion.div className="h-full rounded-full bg-gradient-to-r from-orchid to-primary" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} />
+      </div>
+      <div className="mt-1.5 flex justify-between text-xs text-muted">
+        <span>{fmtDay(start)}</span>
+        <span>{fmtDay(end)}</span>
+      </div>
     </div>
   )
 }
 
-function PodiumSpot({ row, tall }: { row: BoardRow; tall: boolean }) {
+const fmtDay = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '')
+
+const RING = ['ring-amber-400', 'ring-slate-300', 'ring-orange-400']
+
+/** Um card por pessoa; 1º, 2º e 3º ganham troféu na foto */
+function BoardCard({ row, mine }: { row: BoardRow; mine: boolean }) {
+  const top = row.points > 0 && row.position <= 3
   return (
-    <div className="flex w-24 flex-col items-center text-center">
-      <span className="relative">
-        <UserAvatar user={row.user} size={tall ? 72 : 56} className="ring-4 ring-surface" />
-        <span className="absolute -right-1 -bottom-1 text-2xl">{MEDAL[row.position - 1]}</span>
+    <li className={`flex items-center gap-3 rounded-2xl bg-surface p-3 shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)] ${mine ? 'ring-2 ring-primary/50' : ''}`}>
+      <span className="w-7 text-center font-display text-lg font-semibold text-muted">{row.position}º</span>
+      <span className="relative shrink-0">
+        <UserAvatar user={row.user} size={top ? 52 : 44} className={top ? `ring-3 ${RING[row.position - 1]}` : ''} />
+        {top && <span className="absolute -right-1.5 -bottom-1.5 text-xl drop-shadow" aria-label={`${row.position}º lugar`}>{MEDAL[row.position - 1]}</span>}
       </span>
-      <span className="mt-2 w-full truncate text-sm font-bold">{row.user.name.split(' ')[0]}</span>
-      <span className={`mt-1 flex w-full items-start justify-center rounded-t-2xl bg-gradient-to-b from-primary/25 to-primary/5 pt-2 font-display text-lg font-semibold ${tall ? 'h-20' : row.position === 2 ? 'h-14' : 'h-10'}`}>{row.points}</span>
-    </div>
-  )
-}
-
-function BoardLine({ row, mine }: { row: BoardRow; mine: boolean }) {
-  return (
-    <li className={`flex items-center gap-3 px-4 py-2.5 ${mine ? 'bg-primary/5' : ''}`}>
-      <span className="w-6 text-center text-sm font-bold text-muted">{row.position}º</span>
-      <UserAvatar user={row.user} size={36} />
-      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{row.user.name}{mine && ' (você)'}</span>
-      <span className="font-display font-semibold">{row.points}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-bold">{row.user.name}{mine && <span className="font-normal text-muted"> (você)</span>}</span>
+        {row.position === 1 && row.points > 0 && <span className="block text-xs font-semibold text-link">Liderando 👑</span>}
+      </span>
+      <span className="text-right">
+        <span className="block font-display text-2xl leading-none font-semibold">{row.points}</span>
+        <span className="text-xs text-muted">{row.points === 1 ? 'ponto' : 'pontos'}</span>
+      </span>
     </li>
   )
 }
@@ -327,6 +365,13 @@ function About({ group, onChanged }: { group: GroupDetail; onChanged: () => void
   const owner = group.role === 'owner'
   const link = inviteLink(group.code)
 
+  const setScoring = async (scoring: 'day' | 'workout') => {
+    if (scoring === group.scoring) return
+    await api(`/groups/${group.id}`, { method: 'PUT', body: { scoring } }).catch(() => {})
+    toast({ text: 'Regra de pontos atualizada ✓' })
+    onChanged()
+  }
+
   const share = async () => {
     const text = `Bora treinar junto? Entra no meu grupo "${group.name}" no Dieta & Treino ${group.emoji}`
     if (navigator.share) await navigator.share({ title: group.name, text, url: link }).catch(() => {})
@@ -375,11 +420,28 @@ function About({ group, onChanged }: { group: GroupDetail; onChanged: () => void
         <ul className="space-y-1.5 rounded-2xl bg-soft p-4 text-sm">
           <li>📅 {group.ends_on ? periodLabel(group) : 'Sem data para acabar (placar do mês e geral)'}</li>
           <li>📸 Só vale treino <strong>com foto</strong></li>
-          <li>🏅 <strong>1 ponto por dia</strong> com treino{group.min_minutes ? ` de pelo menos ${group.min_minutes} min` : ''}</li>
+          <li>🏅 <strong>{scoringLabel(group.scoring, group.min_minutes)}</strong></li>
           <li>🔒 No grupo aparecem só os treinos compartilhados: alimentação, peso e jejum nunca</li>
         </ul>
         {group.description && <p className="mt-2 px-1 text-sm text-muted">{group.description}</p>}
       </section>
+
+      {/* Só a dona: regra de pontos (o placar recalcula na hora) */}
+      {owner && (
+        <section>
+          <h2 className="mb-2 px-1 text-xs font-bold tracking-wider text-muted uppercase">Regra de pontos</h2>
+          <div className="space-y-2 rounded-2xl bg-soft p-3">
+            <div className="flex gap-1 rounded-xl bg-surface p-1">
+              {([['day', '1 por dia'], ['workout', 'Cada treino conta']] as const).map(([k, l]) => (
+                <button key={k} onClick={() => setScoring(k)} aria-pressed={group.scoring === k} className={`h-10 flex-1 rounded-lg text-sm font-semibold ${group.scoring === k ? 'bg-primary text-white' : 'text-muted'}`}>{l}</button>
+              ))}
+            </div>
+            <p className="px-1 text-xs text-muted">{group.scoring === 'day' ? 'Vários treinos no mesmo dia valem 1 ponto.' : 'Musculação de manhã + corrida à noite = 2 pontos.'} Mudar recalcula o placar.</p>
+          </div>
+        </section>
+      )}
+
+      {owner && group.reports_count > 0 && <Reports group={group} onChanged={onChanged} />}
 
       <section>
         <h2 className="mb-2 px-1 text-xs font-bold tracking-wider text-muted uppercase">Participantes ({group.board.length})</h2>
@@ -404,6 +466,64 @@ function About({ group, onChanged }: { group: GroupDetail; onChanged: () => void
         {owner && <button onClick={destroy} className="flex w-full items-center justify-center gap-2 py-2 text-sm font-semibold text-danger"><Trash2 className="size-4" /> Excluir grupo</button>}
       </div>
     </div>
+  )
+}
+
+interface Report {
+  id: number
+  created_at: string
+  reason: string | null
+  kind: 'post' | 'comment'
+  target_id: number
+  author: { id: number; name: string; avatar_url: string | null }
+  text: string
+  photo_url: string | null
+}
+
+/** Denúncias em aberto (só a dona vê): remover o conteúdo ou ignorar */
+function Reports({ group, onChanged }: { group: GroupDetail; onChanged: () => void }) {
+  const toast = useToast()
+  const [reports, setReports] = useState<Report[] | null>(null)
+  const load = useCallback(() => api<{ reports: Report[] }>(`/groups/${group.id}/reports`).then((r) => setReports(r.reports)), [group.id])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const remove = async (r: Report) => {
+    if (!(await ask({ title: r.kind === 'post' ? 'Remover este treino do grupo?' : 'Apagar este comentário?', text: 'Ele some do grupo para todos.', confirmLabel: 'Remover', danger: true }))) return
+    await api(r.kind === 'post' ? `/group-posts/${r.target_id}` : `/group-comments/${r.target_id}`, { method: 'DELETE' })
+    toast({ text: 'Removido ✓' })
+    load()
+    onChanged()
+  }
+  const dismiss = async (r: Report) => {
+    await api(`/groups/${group.id}/reports/${r.id}/dismiss`, { method: 'POST' })
+    load()
+    onChanged()
+  }
+
+  return (
+    <section>
+      <h2 className="mb-2 flex items-center gap-1.5 px-1 text-xs font-bold tracking-wider text-coral uppercase"><Flag className="size-4" /> Denúncias ({reports?.length ?? group.reports_count})</h2>
+      <ul className="space-y-2">
+        {reports?.map((r) => (
+          <li key={r.id} className="rounded-2xl border border-coral/40 bg-coral/5 p-3">
+            <div className="flex items-start gap-3">
+              {r.photo_url ? <img src={r.photo_url} alt="" className="size-14 shrink-0 rounded-xl object-cover" /> : <UserAvatar user={r.author} size={40} />}
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="text-xs text-muted">{r.kind === 'post' ? 'Treino' : 'Comentário'} de <strong className="text-ink">{r.author.name}</strong> · {ago(r.created_at)}</p>
+                <p className="mt-0.5 break-words">{r.text}</p>
+                {r.reason && <p className="mt-1 text-xs text-muted">Motivo: {r.reason}</p>}
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button onClick={() => dismiss(r)} className="h-10 rounded-xl bg-surface text-sm font-semibold text-muted">Ignorar</button>
+              <button onClick={() => remove(r)} className="h-10 rounded-xl bg-coral text-sm font-semibold text-white">Remover</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

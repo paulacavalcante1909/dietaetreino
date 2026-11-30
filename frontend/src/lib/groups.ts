@@ -26,6 +26,8 @@ export interface GroupDetail {
   description: string | null
   code: string
   min_minutes: number
+  scoring: 'day' | 'workout'
+  reports_count: number
   owner_id: number
   starts_on: string
   ends_on: string | null
@@ -56,6 +58,10 @@ export function periodLabel(g: { starts_on: string; ends_on: string | null }) {
   const f = (d: string) => new Date(`${d}T12:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '')
   return g.ends_on ? `${f(g.starts_on)} – ${f(g.ends_on)}` : 'sem data para acabar · placar do mês'
 }
+
+/** Texto da regra de pontos */
+export const scoringLabel = (s: 'day' | 'workout', minMinutes = 0) =>
+  `${s === 'workout' ? 'Cada treino vale 1 ponto' : '1 ponto por dia com treino'}${minMinutes ? ` (a partir de ${minMinutes} min)` : ''}`
 
 export const inviteLink = (code: string) => `${window.location.origin}/g/${code}`
 

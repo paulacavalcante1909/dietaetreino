@@ -79,7 +79,7 @@ class GroupController extends Controller
         $group = Group::where('code', strtoupper($code))->firstOrFail();
 
         return response()->json(['group' => [
-            ...$group->only('id', 'name', 'emoji', 'description', 'code', 'min_minutes'),
+            ...$group->only('id', 'name', 'emoji', 'description', 'code', 'min_minutes', 'scoring'),
             'starts_on' => $group->starts_on->toDateString(),
             'ends_on' => $group->ends_on?->toDateString(),
             'members_count' => $group->members()->count(),
@@ -309,9 +309,47 @@ class GroupController extends Controller
             'post_id' => empty($data['comment_id']) ? $post->id : null, 'comment_id' => $data['comment_id'] ?? null,
             'reason' => $data['reason'] ?? null, 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $this->notifier->notify($post->group->owner, 'group_activity', '⚠️ Denúncia no grupo', "Alguém denunciou um conteúdo em {$post->group->name}.", "/grupos/{$post->group_id}?aba=treinos", "report-{$post->group_id}");
+        $this->notifier->notify($post->group->owner, 'group_activity', '⚠️ Denúncia no grupo', "Alguém denunciou um conteúdo em {$post->group->name}. Toque para ver.", "/grupos/{$post->group_id}?aba=sobre", "report-{$post->group_id}");
 
         return response()->json(['ok' => true], 201);
+    }
+
+    /** Denúncias em aberto (só a dona do grupo vê): o conteúdo denunciado para decidir remover ou ignorar */
+    public function reports(Request $request, Group $group): JsonResponse
+    {
+        $this->owner($request, $group);
+        $reports = DB::table('group_reports')->where('group_id', $group->id)->whereNull('resolved_at')->orderByDesc('id')->get();
+        $posts = GroupPost::with(['user:id,name,avatar_path', 'session.checkin'])->whereIn('id', $reports->pluck('post_id')->filter())->get()->keyBy('id');
+        $comments = GroupComment::with('user:id,name,avatar_path')->whereIn('id', $reports->pluck('comment_id')->filter())->get()->keyBy('id');
+        $person = fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'avatar_url' => $u->avatar_url];
+
+        return response()->json(['reports' => $reports->map(function ($r) use ($posts, $comments, $person) {
+            $post = $r->post_id ? $posts->get($r->post_id) : null;
+            $comment = $r->comment_id ? $comments->get($r->comment_id) : null;
+            if (! $post && ! $comment) {
+                return null; // conteúdo já removido
+            }
+
+            return [
+                'id' => $r->id,
+                'created_at' => $r->created_at,
+                'reason' => $r->reason,
+                'kind' => $comment ? 'comment' : 'post',
+                'target_id' => $comment ? $comment->id : $post->id,
+                'author' => $person($comment ? $comment->user : $post->user),
+                'text' => $comment ? $comment->body : $post->session->workout_name,
+                'photo_url' => $post?->session->checkin?->photo_url,
+            ];
+        })->filter()->values()]);
+    }
+
+    /** Ignorar: a denúncia sai da lista, o conteúdo fica */
+    public function dismissReport(Request $request, Group $group, int $report): JsonResponse
+    {
+        $this->owner($request, $group);
+        DB::table('group_reports')->where('group_id', $group->id)->where('id', $report)->update(['resolved_at' => now()]);
+
+        return response()->json(['ok' => true]);
     }
 
     // ---------------------------------------------------------------- apoio
@@ -364,7 +402,8 @@ class GroupController extends Controller
         $ahead = $mine && $mine['position'] > 1 ? $board[$mine['position'] - 2] : null;
 
         return [
-            ...$group->only('id', 'name', 'emoji', 'description', 'code', 'min_minutes', 'owner_id'),
+            ...$group->only('id', 'name', 'emoji', 'description', 'code', 'min_minutes', 'scoring', 'owner_id'),
+            'reports_count' => $me?->isOwner() ? DB::table('group_reports')->where('group_id', $group->id)->whereNull('resolved_at')->count() : 0,
             'starts_on' => $group->starts_on->toDateString(),
             'ends_on' => $group->ends_on?->toDateString(),
             'active' => $group->active(),
@@ -410,6 +449,7 @@ class GroupController extends Controller
             'starts_on' => [$creating ? 'required' : 'prohibited', 'date_format:Y-m-d'],
             'ends_on' => ['sometimes', 'nullable', 'date_format:Y-m-d', $creating ? 'after_or_equal:starts_on' : 'after_or_equal:today'],
             'min_minutes' => [$creating ? 'sometimes' : 'prohibited', 'integer', 'between:0,180'],
+            'scoring' => ['sometimes', Rule::in(Group::SCORING)], // a dona pode mudar depois: o placar recalcula
         ], ['ends_on.after_or_equal' => 'O fim precisa ser depois do início.']);
     }
 }
