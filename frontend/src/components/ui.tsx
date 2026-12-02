@@ -69,6 +69,9 @@ export function PasswordField(props: Omit<FieldProps, 'type' | 'trailing'>) {
   )
 }
 
+/** "2027-01-27" → "27/01/2027" */
+const brDate = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : '')
+
 export function Field({ label, error, hint, suffix, trailing, id, className = '', ...rest }: FieldProps) {
   const inputId = id ?? rest.name
   return (
@@ -79,7 +82,28 @@ export function Field({ label, error, hint, suffix, trailing, id, className = ''
           error ? 'border-coral' : 'border-line'
         }`}
       >
-        <input id={inputId} className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted/50" {...rest} />
+        {rest.type === 'date' ? (
+          // Data sempre no padrão brasileiro (dd/mm/aaaa), mesmo com o navegador em outro idioma:
+          // o texto é nosso e o campo nativo fica invisível por cima, abrindo o calendário do aparelho
+          <span className="relative flex h-full w-full min-w-0 items-center">
+            <span className={`flex-1 text-base ${rest.value ? '' : 'text-muted/50'}`}>{brDate(String(rest.value ?? '')) || 'dd/mm/aaaa'}</span>
+            <svg className="size-5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden>
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <path d="M16 2v4M8 2v4M3 10h18" />
+            </svg>
+            <input
+              id={inputId}
+              {...rest}
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
+              onClick={(e) => {
+                ;(e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.()
+                rest.onClick?.(e)
+              }}
+            />
+          </span>
+        ) : (
+          <input id={inputId} className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted/50" {...rest} />
+        )}
         {suffix && <span className="ml-2 shrink-0 text-sm text-muted">{suffix}</span>}
         {trailing}
       </div>

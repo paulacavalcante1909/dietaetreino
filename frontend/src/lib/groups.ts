@@ -17,6 +17,22 @@ export interface GroupSummary {
   my_position: number | null
   my_points: number
   leader: BoardRow | null
+  top: BoardRow[]
+}
+
+/** Story: o treino compartilhado mais recente de uma pessoa dos meus grupos */
+export interface Story {
+  session_id: number
+  post_id: number
+  posted_at: string
+  is_me: boolean
+  seen: boolean
+  user: { id: number; name: string; avatar_url: string | null }
+  workout: { name: string; duration_seconds: number; kcal: number; km: number }
+  photo_url: string | null
+  groups: { id: number; name: string; emoji: string }[]
+  reactions: { emoji: string; count: number; mine: boolean }[]
+  views: number | null
 }
 
 export interface GroupDetail {

@@ -14,8 +14,10 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\RecipeController;
 use App\Http\Controllers\Api\StatsController;
+use App\Http\Controllers\Api\StoryController;
 use App\Http\Controllers\Api\WaterController;
 use App\Http\Controllers\Api\WeightController;
+use App\Http\Controllers\Api\WeightGoalController;
 use App\Http\Controllers\Api\WorkoutController;
 use App\Http\Controllers\Api\WorkoutSessionController;
 use App\Http\Controllers\Api\WorkoutTemplateController;
@@ -130,6 +132,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/checkins/{checkin}', [CheckinController::class, 'destroy']);
 
     // Peso corporal
+    Route::get('/weight-goal', [WeightGoalController::class, 'show']);
+    Route::post('/weight-goal/preview', [WeightGoalController::class, 'preview']);
+    Route::post('/weight-goal', [WeightGoalController::class, 'store']);
+    Route::delete('/weight-goal', [WeightGoalController::class, 'destroy']);
+    Route::post('/weight-goal/apply-calories', [WeightGoalController::class, 'applyCalories']);
     Route::get('/weights', [WeightController::class, 'index']);
     Route::post('/weights', [WeightController::class, 'store']);
     Route::put('/weights/{weight}', [WeightController::class, 'update']);
@@ -137,6 +144,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Água
     Route::post('/water', [WaterController::class, 'store']);
+    Route::get('/stories', [StoryController::class, 'index']);
+    Route::post('/stories/{session}/view', [StoryController::class, 'view']);
+    Route::get('/stories/{session}/viewers', [StoryController::class, 'viewers']);
+    Route::post('/stories/{session}/reactions', [StoryController::class, 'react']);
     Route::get('/groups', [GroupController::class, 'index']);
     Route::post('/groups', [GroupController::class, 'store']);
     Route::post('/groups/join', [GroupController::class, 'join'])->middleware('throttle:20,1');

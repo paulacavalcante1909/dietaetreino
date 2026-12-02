@@ -15,19 +15,22 @@ const shortDate = (s: string) => parseIso(s).toLocaleDateString('pt-BR', { day: 
  * Uma série: sem legenda (o título da seção nomeia). Grade discreta, linha 2px,
  * marcador no último ponto, crosshair + tooltip ao tocar/passar o mouse.
  */
-export function WeightChart({ data, label = 'peso' }: { data: Weight[]; label?: string }) {
+/** goal: linha tracejada da meta (do início da meta até o peso alvo na data alvo) */
+export function WeightChart({ data, label = 'peso', goal }: { data: Weight[]; label?: string; goal?: { start_kg: number; start_date: string; target_kg: number; target_date: string } | null }) {
   const svg = useRef<SVGSVGElement>(null)
   const [hover, setHover] = useState<number | null>(null)
 
   const geo = useMemo(() => {
     const t = data.map((d) => parseIso(d.date).getTime())
     const v = data.map((d) => d.kg)
-    const t0 = Math.min(...t)
-    const t1 = Math.max(...t)
+    const gt = goal ? [parseIso(goal.start_date).getTime(), parseIso(goal.target_date).getTime()] : []
+    const gv = goal ? [goal.start_kg, goal.target_kg] : []
+    const t0 = Math.min(...t, ...gt)
+    const t1 = Math.max(...t, ...gt)
     // Eixo com 4 marcações inteiras e espaçamento igual (mín. 1 kg; faixa mínima de 3 kg
     // para não exagerar variações pequenas)
-    const vMin = Math.min(...v)
-    const vMax = Math.max(...v)
+    const vMin = Math.min(...v, ...gv)
+    const vMax = Math.max(...v, ...gv)
     const step = Math.max(1, Math.ceil((vMax - vMin + 1) / 3))
     const lo = Math.floor((vMin + vMax) / 2 - (step * 3) / 2)
     const hi = lo + step * 3
@@ -35,8 +38,9 @@ export function WeightChart({ data, label = 'peso' }: { data: Weight[]; label?: 
     const y = (k: number) => PAD.top + (1 - (k - lo) / (hi - lo)) * (H - PAD.top - PAD.bottom)
     const pts = data.map((d, i) => ({ x: x(t[i]), y: y(d.kg), d }))
     const ticks = [0, 1, 2, 3].map((i) => lo + step * i)
-    return { pts, ticks, y }
-  }, [data])
+    const goalLine = goal ? { x1: x(gt[0]), y1: y(gv[0]), x2: x(gt[1]), y2: y(gv[1]) } : null
+    return { pts, ticks, y, goalLine, xEnd: x(t1) }
+  }, [data, goal])
 
   const path = geo.pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
 
@@ -78,10 +82,19 @@ export function WeightChart({ data, label = 'peso' }: { data: Weight[]; label?: 
         <text x={geo.pts[0].x} y={H - 6} fontSize={10} fill="var(--color-muted)" textAnchor="start">
           {shortDate(data[0].date)}
         </text>
-        {data.length > 1 && (
+        {data.length > 1 && !goal && (
           <text x={last.x} y={H - 6} fontSize={10} fill="var(--color-muted)" textAnchor="end">
             {shortDate(data[data.length - 1].date)}
           </text>
+        )}
+        {/* Meta: tracejado até o peso alvo na data alvo */}
+        {goal && geo.goalLine && (
+          <g>
+            <line x1={geo.goalLine.x1} y1={geo.goalLine.y1} x2={geo.goalLine.x2} y2={geo.goalLine.y2} stroke="var(--color-orchid)" strokeWidth={2} strokeDasharray="5 5" opacity={0.8} />
+            <circle cx={geo.goalLine.x2} cy={geo.goalLine.y2} r={4} fill="var(--color-surface)" stroke="var(--color-orchid)" strokeWidth={2} />
+            <text x={geo.goalLine.x2} y={geo.goalLine.y2 - 9} fontSize={10} fontWeight={700} fill="var(--color-orchid)" textAnchor="end">meta {kg(goal.target_kg)}</text>
+            <text x={geo.xEnd} y={H - 6} fontSize={10} fill="var(--color-muted)" textAnchor="end">{shortDate(goal.target_date)}</text>
+          </g>
         )}
 
         <motion.path

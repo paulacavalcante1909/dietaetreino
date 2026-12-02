@@ -9,6 +9,7 @@ import { WelcomeTour } from '../components/WelcomeTour'
 import { RemindersPrompt } from '../components/RemindersPrompt'
 import { FastingCard } from '../components/FastingCard'
 import { GroupsCard } from '../components/GroupsCard'
+import { HomeGoalCard } from '../components/HomeGoalCard'
 import { EntrySheet } from '../components/EntrySheet'
 import { MealCard } from '../components/MealCard'
 import { fmtAmount, groupByName, NUTRIENTS, RankBars } from '../components/NutrientBreakdown'
@@ -221,6 +222,13 @@ export function HomePage() {
               {day.energy && date <= isoDate() && (
                 <motion.div variants={item}>
                   <DeficitCard energy={day.energy} consumed={t.kcal} isToday={date === isoDate()} goalKcal={target} burned={day.burned} />
+                </motion.div>
+              )}
+
+              {/* Meta de peso (embaixo, antes da alimentação) */}
+              {date === isoDate() && (
+                <motion.div variants={item} className="empty:hidden">
+                  <HomeGoalCard />
                 </motion.div>
               )}
 

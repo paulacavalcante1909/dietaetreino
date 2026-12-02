@@ -391,6 +391,7 @@ class GroupController extends Controller
             'my_position' => ($mine['points'] ?? 0) > 0 ? $mine['position'] : null, // sem pontos, sem posição
             'my_points' => $mine['points'] ?? 0,
             'leader' => $board[0]['points'] > 0 ? $board[0] : null,
+            'top' => array_values(array_filter(array_slice($board, 0, 3), fn ($r) => $r['points'] > 0)), // pódio do cartão
         ];
     }
 

@@ -5,6 +5,8 @@ import { Sheet } from '../components/Sheet'
 import { useToast } from '../components/Toast'
 import { WeeklyGoalSheet } from '../components/WeeklyGoalSheet'
 import { WeightChart } from '../components/WeightChart'
+import { WeightGoalCard } from '../components/WeightGoalCard'
+import type { WeightGoalData } from '../lib/weightGoal'
 import { Bar, Ring, fmt, fmtKcal } from '../components/Ring'
 import { Activity, CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Droplet, Flame, Info, Pencil, Target, Timer, TrendingDown, TrendingUp } from 'lucide-react'
 import { Alert, Button, Card, EmptyState, Field } from '../components/ui'
@@ -148,13 +150,18 @@ function WeightTab() {
   const [weights, setWeights] = useState<Weight[] | null>(null)
   const [summary, setSummary] = useState<WeightSummary | null>(null)
   const [editing, setEditing] = useState<Weight | 'new' | null>(params.get('registrar') ? 'new' : null)
+  const [goalData, setGoalData] = useState<WeightGoalData | null>(null)
+  const loadGoal = useCallback(() => {
+    api<WeightGoalData>('/weight-goal').then(setGoalData).catch(() => {})
+  }, [])
 
   const load = useCallback(() => {
     api<{ weights: Weight[]; summary: WeightSummary }>(`/weights?range=${range}`).then((r) => {
       setWeights(r.weights)
       setSummary(r.summary)
     })
-  }, [range])
+    loadGoal() // peso novo muda a tendência e o veredito da meta
+  }, [range, loadGoal])
 
   useEffect(load, [load])
 
@@ -197,6 +204,9 @@ function WeightTab() {
               )}
             </Card>
 
+            {/* Meta de peso: definir e "devo continuar assim?" */}
+            {goalData && <WeightGoalCard data={goalData} onChanged={loadGoal} />}
+
             <Card>
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="font-semibold">Evolução do peso</h2>
@@ -210,7 +220,7 @@ function WeightTab() {
                 ))}
               </div>
               {weights && weights.length > 0 ? (
-                <WeightChart key={range} data={weights} />
+                <WeightChart key={range} data={weights} goal={goalData?.goal && !goalData.goal.achieved_at ? goalData.goal : null} />
               ) : (
                 <p className="py-10 text-center text-sm text-muted">Sem registros neste período.</p>
               )}

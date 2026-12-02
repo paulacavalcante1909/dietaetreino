@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { compressImage } from '../lib/image'
 import type { Exercise, SessionExercise, WorkoutSessionData } from '../lib/types'
-import { isTimed, prescription } from '../lib/workout'
+import { isTimed, minutesOf, prescription } from '../lib/workout'
 import { ExercisePicker } from './ExercisePicker'
 import { SetsSheet } from './SetsSheet'
 import { useToast } from './Toast'
@@ -66,7 +66,21 @@ export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPho
   }
   const shownPhoto = newPhoto === null ? null : (preview ?? photoUrl ?? null)
 
-  const update = (i: number, patch: Partial<Row>) => setRows((l) => l.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  // Minutos de um cardio feito (exercício por tempo marcado como feito)
+  const timedMin = (r: Pick<Row, 'sets' | 'reps' | 'done'>) => (isTimed(r) && r.done ? minutesOf(r.reps) : 0)
+  // Cardio incluído/alterado/tirado: a duração do treino acompanha (antes ficava igual e o gasto não somava)
+  const shiftMinutes = (delta: number) => {
+    if (!delta) return
+    const next = Math.max(1, Math.min(360, (Number(minutes) || 0) + delta))
+    setMinutes(String(next))
+    toast({ text: `Duração do treino: ${next} min (${delta > 0 ? '+' : '−'}${Math.abs(delta)} min de cardio)` })
+  }
+
+  const update = (i: number, patch: Partial<Row>) => {
+    const r = rows[i]
+    shiftMinutes(timedMin({ ...r, ...patch }) - timedMin(r))
+    setRows((l) => l.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+  }
   const min = Math.max(1, Math.min(360, Number(minutes) || 1))
 
   const save = async () => {
@@ -155,7 +169,10 @@ export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPho
                       <button aria-label="Mais uma série feita" onClick={() => update(i, { sets_done: Math.min(r.sets, r.sets_done + 1), done: true })} className="flex size-8 items-center justify-center rounded-lg bg-soft font-bold text-link">+</button>
                     </span>
                   )}
-                  <button aria-label={`Tirar ${r.name}`} onClick={() => setRows((l) => l.filter((_, j) => j !== i))} disabled={rows.length === 1} className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted active:bg-soft disabled:opacity-30">
+                  <button aria-label={`Tirar ${r.name}`} onClick={() => {
+                      shiftMinutes(-timedMin(r))
+                      setRows((l) => l.filter((_, j) => j !== i))
+                    }} disabled={rows.length === 1} className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted active:bg-soft disabled:opacity-30">
                     <X className="size-5" />
                   </button>
                 </li>
@@ -197,6 +214,7 @@ export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPho
                 sets_done: timed ? 1 : editing!.index === null ? v.sets : Math.min(old.sets_done, v.sets),
                 done: editing!.index === null ? true : old.done,
               }
+              shiftMinutes(timedMin(row) - (editing!.index === null ? 0 : timedMin(old)))
               if (editing!.index === null) setRows((l) => [...l, row])
               else setRows((l) => l.map((x, j) => (j === editing!.index ? row : x)))
               setEditing(null)
