@@ -15,6 +15,7 @@ use App\Services\GroupBoard;
 use App\Services\GroupNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -144,7 +145,7 @@ class GroupController extends Controller
         ]);
         $session = WorkoutSession::where('user_id', $user->id)->findOrFail($data['session_id']);
         if (! Checkin::where('session_id', $session->id)->whereNotNull('photo_path')->exists()) {
-            throw ValidationException::withMessages(['photo' => 'Adicione uma foto do treino para compartilhar nos grupos.']);
+            throw ValidationException::withMessages(['photo' => 'Adicione uma foto do treino para postar nos grupos.']);
         }
 
         $results = [];
@@ -180,12 +181,59 @@ class GroupController extends Controller
         return response()->json(['results' => $results]);
     }
 
-    /** Em quais grupos este treino já está */
+    /** Em quais grupos este treino já está e em quais ainda pode entrar */
     public function sharedIn(Request $request, WorkoutSession $session): JsonResponse
     {
         abort_unless($session->user_id === $request->user()->id, 404);
+        $groups = $this->myGroups($request->user());
 
-        return response()->json(['group_ids' => GroupPost::where('session_id', $session->id)->pluck('group_id')]);
+        return response()->json([
+            'group_ids' => GroupPost::where('session_id', $session->id)->pluck('group_id'),
+            'open_ids' => $this->openFor($session, $groups),
+        ]);
+    }
+
+    /**
+     * Treinos recentes (14 dias) para postar pelo story: foto, em quais grupos já está
+     * e em quais ainda pode entrar (período do desafio e tempo mínimo).
+     */
+    public function postable(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $groups = $this->myGroups($user);
+        $sessions = WorkoutSession::where('user_id', $user->id)
+            ->whereDate('date', '>=', now()->subDays(13)->toDateString())
+            ->with('checkin')
+            ->orderByDesc('date')->orderByDesc('finished_at')
+            ->limit(30)->get();
+        $posted = GroupPost::whereIn('session_id', $sessions->pluck('id'))->get(['session_id', 'group_id'])->groupBy('session_id');
+
+        return response()->json(['sessions' => $sessions->map(fn (WorkoutSession $s) => [
+            'id' => $s->id,
+            'workout_name' => $s->workout_name,
+            'date' => $s->date->toDateString(),
+            'duration_seconds' => $s->duration_seconds,
+            'kcal_burned' => $s->kcal_burned,
+            'photo_url' => $s->checkin?->photo_url,
+            'group_ids' => $ids = $posted->get($s->id)?->pluck('group_id')->values()->all() ?? [],
+            'open_ids' => $this->openFor($s, $groups, $ids),
+        ])->values()]);
+    }
+
+    /** @return Collection<int, Group> */
+    private function myGroups(User $user)
+    {
+        return Group::whereIn('id', GroupMember::where('user_id', $user->id)->select('group_id'))->get();
+    }
+
+    /** Grupos em que o treino ainda pode entrar */
+    private function openFor(WorkoutSession $session, $groups, ?array $done = null): array
+    {
+        $date = $session->date->toDateString();
+        $done ??= GroupPost::where('session_id', $session->id)->pluck('group_id')->all();
+
+        return $groups->filter(fn (Group $g) => ! in_array($g->id, $done) && $g->active($date) && $session->duration_seconds >= $g->min_minutes * 60)
+            ->pluck('id')->values()->all();
     }
 
     // ---------------------------------------------------------------- mural
@@ -387,6 +435,7 @@ class GroupController extends Controller
             'starts_on' => $group->starts_on->toDateString(),
             'ends_on' => $group->ends_on?->toDateString(),
             'active' => $group->active(),
+            'status' => $group->status(),
             'members_count' => count($board),
             'my_position' => ($mine['points'] ?? 0) > 0 ? $mine['position'] : null, // sem pontos, sem posição
             'my_points' => $mine['points'] ?? 0,
@@ -408,6 +457,7 @@ class GroupController extends Controller
             'starts_on' => $group->starts_on->toDateString(),
             'ends_on' => $group->ends_on?->toDateString(),
             'active' => $group->active(),
+            'status' => $group->status(),
             'role' => $me?->role,
             'period' => $period,
             'board' => $board,

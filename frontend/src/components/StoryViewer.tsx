@@ -17,7 +17,7 @@ interface Viewer {
 }
 
 /**
- * Stories em tela cheia: um por pessoa (o treino mais recente), passando sozinho a cada 6 s.
+ * Stories em tela cheia: cada treino postado nas últimas 24 h, pessoa por pessoa, passando sozinho a cada 6 s.
  * Toque à direita/esquerda = próximo/anterior · segurar = pausar · arrastar para baixo = fechar.
  */
 export function StoryViewer({ stories, start, onClose, onChange }: { stories: Story[]; start: number; onClose: () => void; onChange: (s: Story) => void }) {
@@ -31,6 +31,8 @@ export function StoryViewer({ stories, start, onClose, onChange }: { stories: St
   const held = useRef(false)
   const dragY = useRef<number | null>(null)
   const story = stories[index]
+  // Barrinhas só dos stories desta pessoa
+  const mine = stories.map((s, i) => ({ s, i })).filter((x) => x.s.user.id === story.user.id)
 
   const next = useCallback(() => (index < stories.length - 1 ? setIndex((i) => i + 1) : onClose()), [index, stories.length, onClose])
   const prev = () => setIndex((i) => Math.max(0, i - 1))
@@ -119,9 +121,9 @@ export function StoryViewer({ stories, start, onClose, onChange }: { stories: St
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black/85 to-transparent" />
         </div>
 
-        {/* Barrinhas: uma por pessoa */}
+        {/* Barrinhas: um por treino desta pessoa */}
         <div className="safe-top relative flex gap-1 px-3 pt-3">
-          {stories.map((s, i) => (
+          {mine.map(({ s, i }) => (
             <span key={s.session_id} className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30">
               <span className="block h-full bg-white" style={{ width: `${i < index ? 100 : i === index ? progress * 100 : 0}%` }} />
             </span>

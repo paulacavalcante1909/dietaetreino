@@ -25,11 +25,15 @@
 - Quem abre o link vê o nome, o período, a regra e quantos participam, e toca em **Participar**. Sem conta: cadastro e volta para o grupo.
 - **Papéis:** quem cria é **dono** (edita, remove pessoas e posts, encerra). Os demais são **participantes** (podem sair a qualquer momento).
 
-### 2.3 Compartilhar o treino (o pedido principal)
-- **Ao finalizar um treino** (pelo cronômetro, pelo registro rápido da folha "Treinar" e pela corrida/pedal/caminhada), aparece **"Compartilhar nos grupos"** com a lista dos meus grupos ativos, **todos marcados**. Dá para desmarcar e tocar em **Compartilhar** ou **Agora não**.
-- Vai junto: nome do treino, tempo, calorias, km (se houver), exercícios e a **foto** (se tiver; dá para adicionar ali mesmo).
+### 2.3 Postar o treino (o pedido principal)
+- **Um fluxo só, em todo o app:** onde tem a foto do treino, logo abaixo vem **"Postar nos grupos"**, com os grupos em que o treino pode entrar **já marcados** (dá para desmarcar). Com foto, o botão vira **"Registrar e postar (N)"** / **"Concluir e postar (N)"** / **"Salvar e postar (N)"** e faz tudo de uma vez. Sem foto, o treino é salvo normalmente e não vai para os grupos. Não existe mais uma folha separada depois de salvar.
+  - Registro rápido da folha "Treinar" (inclui corrida/pedal/caminhada) e registrar treino da ficha.
+  - Fim do treino pelo cronômetro ("Treino concluído!").
+  - **Editar** o treino feito: a foto fica no Editar; a tela do treino tem o atalho **"Postar nos grupos"**, que abre o Editar, e mostra "✓ Postado em …".
+- **"+" do story ("Seu treino")** abre **"Postar treino"**: **Registrar treino novo** ou **escolher um treino dos últimos 14 dias**. Cada treino mostra se já foi postado, em quantos grupos ainda pode entrar ou se está fora do período. Ao escolher: foto (se faltar) e grupos marcados → **Postar**.
+- Um grupo só aparece para o treino se estiver no período do desafio na data do treino e se o treino tiver o tempo mínimo do grupo.
+- Vai junto: nome do treino, tempo, calorias, km (se houver), exercícios e a **foto** (obrigatória).
 - **Só o treino é compartilhado.** Alimentação, peso e jejum **nunca** aparecem nos grupos.
-- Também dá para compartilhar depois, pela tela do treino feito → **Compartilhar nos grupos**.
 - Treino excluído ou editado → o post acompanha (sai ou atualiza o placar).
 
 ### 2.4 Dentro do grupo (três abas)
@@ -76,7 +80,7 @@
   - `group_reactions`, `group_comments`, `group_reports`.
 - **Placar** = contagem dos treinos compartilhados dentro do período que cumprem as regras (foto/mínimo de minutos), com cache curto.
 - **API:** criar/editar/encerrar; entrar por código; sair; mural paginado; reagir; comentar; denunciar; placar; compartilhar um treino em vários grupos de uma vez.
-- **Telas:** lista de grupos, criar grupo, grupo (Placar | Treinos | Sobre), convite (/g/CÓDIGO), folha "Compartilhar nos grupos" no fim do treino.
+- **Telas:** lista de grupos, criar grupo, grupo (Placar | Treinos | Sobre), convite (/g/CÓDIGO), seção "Postar nos grupos" (junto da foto) e folha "Postar treino" no "+" do story.
 
 ## 5. Decisões (2026-11-29)
 

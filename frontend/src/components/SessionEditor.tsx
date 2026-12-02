@@ -7,6 +7,7 @@ import { compressImage } from '../lib/image'
 import type { Exercise, SessionExercise, WorkoutSessionData } from '../lib/types'
 import { isTimed, minutesOf, prescription } from '../lib/workout'
 import { ExercisePicker } from './ExercisePicker'
+import { GroupPostChips, useGroupPost } from './GroupPost'
 import { SetsSheet } from './SetsSheet'
 import { useToast } from './Toast'
 import { Alert, BackButton, Button, Field } from './ui'
@@ -24,14 +25,16 @@ const bodyOf = (name: string, minutes: number, rows: SessionExercise[]) => ({
  * Corrigir um treino já finalizado: nome, duração, séries feitas, tempo e km do cardio,
  * tirar ou incluir exercícios. O gasto estimado é recalculado. Dá para desfazer.
  */
-export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPhoto }: {
+export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPhoto, onPosted }: {
   session: WorkoutSessionData
   open: boolean
   onClose: () => void
   onSaved: (s: WorkoutSessionData) => void
-  /** Foto atual do treino e como trocar/remover (null = remover) */
+  /** Foto atual do treino e como trocar */
   photoUrl?: string | null
-  onPhoto?: (photo: Blob | null) => Promise<void>
+  onPhoto?: (photo: Blob) => Promise<void>
+  /** Depois de postar nos grupos (para a tela atualizar) */
+  onPosted?: () => void
 }) {
   const toast = useToast()
   const [name, setName] = useState(session.workout_name)
@@ -42,8 +45,8 @@ export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPho
   const [saving, setSaving] = useState(false)
   const bottomInset = useBottomInset()
   const [error, setError] = useState<ApiError | null>(null)
-  // Foto: só é enviada ao salvar (undefined = sem mudança, null = remover)
-  const [newPhoto, setNewPhoto] = useState<Blob | null | undefined>(undefined)
+  // Foto: só é enviada ao salvar (undefined = sem mudança)
+  const [newPhoto, setNewPhoto] = useState<Blob | undefined>(undefined)
   const [preview, setPreview] = useState<string | null>(null)
   const photoInput = useRef<HTMLInputElement>(null)
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
@@ -64,7 +67,10 @@ export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPho
     setPreview(URL.createObjectURL(blob))
     if (photoInput.current) photoInput.current.value = ''
   }
-  const shownPhoto = newPhoto === null ? null : (preview ?? photoUrl ?? null)
+  const shownPhoto = preview ?? photoUrl ?? null
+  // Postar nos grupos onde ainda não está (com foto), junto com o salvar
+  const groupPost = useGroupPost(session.id, open && !!onPhoto)
+  const posting = !!onPhoto && !!shownPhoto && groupPost.count > 0
 
   // Minutos de um cardio feito (exercício por tempo marcado como feito)
   const timedMin = (r: Pick<Row, 'sets' | 'reps' | 'done'>) => (isTimed(r) && r.done ? minutesOf(r.reps) : 0)
@@ -90,8 +96,13 @@ export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPho
     try {
       const r = await api<{ session: WorkoutSessionData }>(`/workout-sessions/${session.id}`, { method: 'PUT', body: bodyOf(name.trim() || session.workout_name, min, rows) })
       onSaved(r.session)
-      if (newPhoto !== undefined && onPhoto) await onPhoto(newPhoto).catch(() => toast({ text: 'Não foi possível salvar a foto.' }))
+      let photoOk = true
+      if (newPhoto !== undefined && onPhoto) await onPhoto(newPhoto).catch(() => { photoOk = false; toast({ text: 'Não foi possível salvar a foto.' }) })
       onClose()
+      if (posting && photoOk) {
+        if (await groupPost.post(session.id)) onPosted?.()
+        return
+      }
       toast({
         text: 'Treino atualizado ✓',
         action: {
@@ -118,7 +129,7 @@ export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPho
 
             {error && <div className="mb-3"><Alert>{error.message}</Alert></div>}
 
-            {/* Foto do treino: trocar ou remover aqui (não na tela do treino) */}
+            {/* Foto do treino (obrigatória): trocar aqui; não dá para remover */}
             {onPhoto && (
               <div className="mb-5 flex items-center gap-3 rounded-2xl bg-soft p-2 pr-3">
                 <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && pickPhoto(e.target.files[0])} />
@@ -129,17 +140,15 @@ export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPho
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">Foto do treino</p>
-                  {shownPhoto && (
-                    <button onClick={() => { setNewPhoto(null); setPreview(null) }} className="text-xs font-medium text-muted underline-offset-2 hover:underline">
-                      Remover foto
-                    </button>
-                  )}
+                  {!shownPhoto && <p className="text-xs font-semibold text-coral">Obrigatória · câmera ou galeria</p>}
                 </div>
                 <button onClick={() => photoInput.current?.click()} className="h-10 shrink-0 rounded-xl bg-surface px-3 text-sm font-semibold text-link active:scale-95">
                   {shownPhoto ? 'Trocar' : 'Adicionar'}
                 </button>
               </div>
             )}
+
+            {onPhoto && <GroupPostChips state={groupPost} className="-mt-3 mb-5" />}
 
             <div className="mb-5 grid grid-cols-3 gap-3">
               <Field className="col-span-2" label="Nome" name="workout_name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
@@ -186,7 +195,7 @@ export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPho
 
           <div style={{ bottom: bottomInset }} className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/90 backdrop-blur-lg">
             <div className="mx-auto max-w-lg px-5 py-3">
-              <Button onClick={save} loading={saving} disabled={rows.length === 0}>Salvar alterações</Button>
+              <Button onClick={save} loading={saving} disabled={rows.length === 0}>{posting ? `Salvar e postar (${groupPost.count})` : 'Salvar alterações'}</Button>
             </div>
           </div>
 

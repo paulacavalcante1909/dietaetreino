@@ -13,6 +13,7 @@ export interface GroupSummary {
   starts_on: string
   ends_on: string | null
   active: boolean
+  status: 'upcoming' | 'active' | 'ended'
   members_count: number
   my_position: number | null
   my_points: number
@@ -20,7 +21,7 @@ export interface GroupSummary {
   top: BoardRow[]
 }
 
-/** Story: o treino compartilhado mais recente de uma pessoa dos meus grupos */
+/** Story: um treino postado nas últimas 24 h por alguém dos meus grupos (vários por pessoa se acumulam) */
 export interface Story {
   session_id: number
   post_id: number
@@ -48,6 +49,7 @@ export interface GroupDetail {
   starts_on: string
   ends_on: string | null
   active: boolean
+  status: 'upcoming' | 'active' | 'ended'
   role: 'owner' | 'member' | null
   period: 'all' | 'month'
   board: BoardRow[]
@@ -65,9 +67,6 @@ export interface GroupPostData {
   comments_count: number
   can_delete: boolean
 }
-
-/** Abre a folha "Compartilhar nos grupos" para um treino salvo (de qualquer tela) */
-export const shareToGroups = (sessionId: number, manual = false) => window.dispatchEvent(new CustomEvent('dt:share-groups', { detail: { sessionId, manual } }))
 
 /** "até 30 nov" / "sem fim" */
 export function periodLabel(g: { starts_on: string; ends_on: string | null }) {

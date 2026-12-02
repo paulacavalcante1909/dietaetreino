@@ -8,7 +8,7 @@ import { notifyChanged } from '../components/Layout'
 import { useToast } from '../components/Toast'
 import { Alert, BackButton, Button, Mascot, Spinner } from '../components/ui'
 import { api, ApiError, apiUpload } from '../lib/api'
-import { shareToGroups } from '../lib/groups'
+import { GroupPostChips, openPickerNow, useGroupPost } from '../components/GroupPost'
 import { compressImage } from '../lib/image'
 import type { Exercise, Workout, WorkoutSessionData } from '../lib/types'
 import { ExerciseImage } from '../components/ExerciseImage'
@@ -33,8 +33,8 @@ const useLeave = () => {
 
 /**
  * Registrar treino.
- * - Treino já feito: da ficha (A, B, C…) ou exercícios avulsos, com duração, dia e foto opcional.
- * - `?sessao=` / `?ref=`: treino feito no app; só adiciona a foto (opcional) e a anotação.
+ * - Treino já feito: da ficha (A, B, C…) ou exercícios avulsos, com duração, dia e foto (obrigatória).
+ * - `?sessao=` / `?ref=`: treino feito no app; adiciona a foto e a anotação.
  */
 export function CheckinPage() {
   const toast = useToast()
@@ -62,6 +62,8 @@ export function CheckinPage() {
   const [error, setError] = useState<ApiError | null>(null)
   const [celebrate, setCelebrate] = useState<number | null>(null)
   const camera = useRef<HTMLInputElement>(null)
+  // Postar nos grupos junto com o registro (precisa de foto; os grupos já vêm marcados)
+  const groupPost = useGroupPost(sessionId, !sessionRef)
   const bottomInset = useBottomInset()
   const gallery = useRef<HTMLInputElement>(null)
 
@@ -73,6 +75,13 @@ export function CheckinPage() {
       if (r.workouts.length === 0) setMode('avulso') // sem ficha: vai direto para exercício avulso
     })
   }, [photoOnly])
+
+  // Treino da ficha já escolhido: o seletor de foto (câmera ou galeria) abre ao entrar.
+  // Avulso: abre depois de escolher o exercício.
+  useEffect(() => {
+    if (!params.get('avulso')) openPickerNow(gallery.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     if (sessionId) api<{ session: WorkoutSessionData }>(`/workout-sessions/${sessionId}`).then((r) => setSession(r.session)).catch(() => {})
@@ -96,7 +105,8 @@ export function CheckinPage() {
   const items = mode === 'ficha' ? (workout?.items ?? []) : loose
   const suggested = suggestedMinutes(items)
   const duration = Math.max(1, Math.min(360, Number(minutes) || suggested))
-  const canSubmit = photoOnly || (mode === 'ficha' ? !!workout && workout.items.length > 0 : loose.length > 0)
+  // Foto obrigatória em todo treino
+  const canSubmit = !!photo && (photoOnly || (mode === 'ficha' ? !!workout && workout.items.length > 0 : loose.length > 0))
 
   /** Depois de salvar: comemora marcos de sequência e oferece desfazer. */
   const finish = async (savedSessionId: number | null, offline: boolean) => {
@@ -114,8 +124,8 @@ export function CheckinPage() {
           toast({ text: 'Treino removido' })
         }).catch(() => {}) }
       : undefined
-    // Depois de sair: oferece compartilhar nos grupos (se houver grupo ativo)
-    const share = () => savedSessionId && window.setTimeout(() => shareToGroups(savedSessionId), 300)
+    // Com foto: posta nos grupos marcados
+    const share = () => { if (photo && savedSessionId && groupPost.count > 0) groupPost.post(savedSessionId) }
     if ([3, 7, 14, 30, 50, 100].includes(streak) && !photoOnly) {
       setCelebrate(streak)
       setTimeout(() => {
@@ -123,7 +133,7 @@ export function CheckinPage() {
         share()
       }, 2600)
     } else {
-      toast({ text: photoOnly ? (photo ? 'Foto adicionada ao treino 📸' : 'Anotação salva ✓') : 'Treino registrado! 🔥', action: undo })
+      toast({ text: photoOnly ? 'Foto adicionada ao treino 📸' : 'Treino registrado! 🔥', action: undo })
       leave()
       share()
     }
@@ -218,7 +228,8 @@ export function CheckinPage() {
     )
   }
 
-  const submitLabel = photoOnly ? (photo ? 'Salvar foto' : note.trim() ? 'Salvar anotação' : 'Concluir sem foto') : 'Registrar treino 🔥'
+  const posting = !!photo && groupPost.count > 0
+  const submitLabel = !photo ? 'Adicione a foto do treino' : posting ? `${photoOnly ? 'Salvar e postar' : 'Registrar e postar'} (${groupPost.count})` : photoOnly ? 'Salvar foto' : 'Registrar treino 🔥'
 
   return (
     <div className="safe-top mx-auto max-w-lg px-5 pt-4 pb-28">
@@ -324,7 +335,7 @@ export function CheckinPage() {
         )}
 
         <div>
-          <p className="mb-2 text-sm font-medium text-muted">Foto <span className="font-normal">(opcional, só você vê)</span></p>
+          <p className="mb-2 text-sm font-medium text-muted">Foto do treino <span className="font-normal">(obrigatória)</span></p>
           <AnimatePresence mode="wait">
             {preview ? (
               <motion.div key="preview" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="relative">
@@ -364,6 +375,8 @@ export function CheckinPage() {
           <input ref={gallery} type="file" accept="image/*" hidden onChange={(e) => onFile(e.target.files?.[0])} />
         </div>
 
+        <GroupPostChips state={groupPost} />
+
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-muted">Como foi? (opcional)</span>
           <textarea
@@ -402,6 +415,8 @@ export function CheckinPage() {
         onSave={(v) => {
           setLoose((l) => [...l, { key: `${pending!.id}-${Date.now()}`, exercise: pending!, sets: v.sets, reps: v.reps, distance_km: v.distance_km }])
           setPending(null)
+          // Primeiro exercício escolhido: agora vem a foto
+          if (!photo && loose.length === 0) openPickerNow(gallery.current)
         }}
       />
     </div>

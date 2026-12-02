@@ -192,4 +192,40 @@ class GroupControllerTest extends TestCase
         $this->actingAs($ana)->deleteJson("/api/group-comments/{$comment['id']}")->assertOk();
         $this->actingAs($ana)->getJson("/api/groups/{$g['id']}/reports")->assertJsonCount(0, 'reports');
     }
+
+    public function test_future_group_is_upcoming_not_ended(): void
+    {
+        $this->travelTo('2026-12-02 10:00');
+        $ana = User::factory()->create();
+        $this->group($ana, ['name' => 'Janeiro', 'starts_on' => '2027-01-01', 'ends_on' => '2027-01-31']);
+        $this->group($ana, ['name' => 'Novembro', 'starts_on' => '2026-11-01', 'ends_on' => '2026-11-30']);
+        $this->group($ana, ['name' => 'Dezembro', 'starts_on' => '2026-12-01', 'ends_on' => '2026-12-31']);
+
+        $status = collect($this->actingAs($ana)->getJson('/api/groups')->json('groups'))->pluck('status', 'name')->all();
+        $this->assertSame(['Dezembro' => 'active', 'Novembro' => 'ended', 'Janeiro' => 'upcoming'], $status);
+    }
+
+    public function test_postable_lists_recent_workouts_with_the_groups_they_can_still_enter(): void
+    {
+        $this->travelTo('2026-12-02 10:00');
+        $ana = User::factory()->create();
+        $dez = $this->group($ana, ['name' => 'Dezembro', 'starts_on' => '2026-12-01', 'ends_on' => '2026-12-31']);
+        $longo = $this->group($ana, ['name' => 'Longo', 'starts_on' => '2026-12-01', 'ends_on' => '2026-12-31', 'min_minutes' => 60]);
+        $this->group($ana, ['name' => 'Janeiro', 'starts_on' => '2027-01-01', 'ends_on' => '2027-01-31']);
+        $hoje = $this->workout($ana, '2026-12-02');
+        $semFoto = $this->workout($ana, '2026-12-01', photo: false);
+        $this->workout($ana, '2026-11-01'); // antigo: fora da lista
+
+        $this->actingAs($ana)->postJson('/api/groups/share', ['session_id' => $hoje->id, 'group_ids' => [$dez['id']]])->assertOk();
+
+        $sessions = collect($this->actingAs($ana)->getJson('/api/groups/postable')->assertOk()->json('sessions'))->keyBy('id');
+        $this->assertSame([$hoje->id, $semFoto->id], $sessions->keys()->all());
+        $this->assertSame([$dez['id']], $sessions[$hoje->id]['group_ids']);
+        $this->assertSame([], $sessions[$hoje->id]['open_ids']); // Longo pede 60 min; Janeiro ainda não começou
+        $this->assertSame([$dez['id']], $sessions[$semFoto->id]['open_ids']);
+        $this->assertNull($sessions[$semFoto->id]['photo_url']);
+        $this->assertNotContains($longo['id'], $sessions[$semFoto->id]['open_ids']);
+
+        $this->actingAs($ana)->getJson("/api/workout-sessions/{$semFoto->id}/groups")->assertJsonPath('open_ids', [$dez['id']]);
+    }
 }

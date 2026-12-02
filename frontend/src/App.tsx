@@ -27,7 +27,6 @@ import { CardioTimerPage } from './pages/CardioTimerPage'
 import { RemindersPage } from './pages/RemindersPage'
 import { TemplatesPage } from './pages/TemplatesPage'
 import { FastingPage } from './pages/FastingPage'
-import { ShareGroupsHost } from './components/ShareGroupsHost'
 import { GroupsPage } from './pages/GroupsPage'
 import { GroupPage } from './pages/GroupPage'
 import { InvitePage } from './pages/InvitePage'
@@ -110,8 +109,6 @@ export default function App() {
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-          {/* "Compartilhar nos grupos" ao terminar um treino, em qualquer tela */}
-          <ShareGroupsHost />
         </BrowserRouter>
         <DialogHost />
       </ToastProvider>

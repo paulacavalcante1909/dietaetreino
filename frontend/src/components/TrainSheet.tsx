@@ -1,17 +1,17 @@
 import { motion } from 'framer-motion'
-import { Camera, Check, ChevronLeft, ChevronRight, Dumbbell, History, Pencil, Play, Plus, Star, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Dumbbell, History, Pencil, Play, Plus, Star } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, ApiError, apiUpload } from '../lib/api'
 import { compressImage } from '../lib/image'
 import { enqueue, flush, isOffline } from '../lib/outbox'
 import { isoDate, parseIso } from '../lib/date'
-import { shareToGroups } from '../lib/groups'
 import { CARDIO, clock, elapsedMs, loadCardio, takeTrainPrefill, type CardioSlug } from '../lib/cardio'
 import { loadRun, runPath, useNow } from '../lib/run'
 import type { Exercise, Workout, WorkoutSessionData } from '../lib/types'
 import { clearAdjusted, defaultPrescription, hasDistance, loadAdjusted, isTimed, letter, minutesOf, prescription, suggestedMinutes } from '../lib/workout'
 import { ExerciseImage } from './ExerciseImage'
+import { GroupPostChips, useGroupPost, WorkoutPhotoField } from './GroupPost'
 import { notifyChanged } from './Layout'
 import { Sheet } from './Sheet'
 import { useToast } from './Toast'
@@ -64,12 +64,34 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
   const [cardioRun, setCardioRun] = useState(loadCardio) // corrida/pedal/caminhada cronometrando
   const now = useNow(open && !!cardioRun?.runningSince)
   const [form, setForm] = useState<Activity | null>(null)
+  // Escolheu a atividade: primeiro a foto (câmera ou galeria); o formulário abre depois, já com ela
+  const [formPhoto, setFormPhoto] = useState<Blob | null>(null)
+  const photoInput = useRef<HTMLInputElement>(null)
+  const pendingForm = useRef<Activity | null>(null)
+  const chooseActivity = (a: Activity) => {
+    pendingForm.current = a
+    photoInput.current?.click()
+  }
+  const onActivityPhoto = async (file: File | undefined) => {
+    if (photoInput.current) photoInput.current.value = ''
+    const a = pendingForm.current
+    pendingForm.current = null
+    if (!file || !a) return
+    setFormPhoto(await compressImage(file))
+    setForm(a)
+  }
+  const closeForm = () => {
+    setForm(null)
+    setFormPhoto(null)
+  }
 
   useEffect(() => {
     if (!open) return
+    setTab(localStorage.getItem(TAB_KEY) === 'done' ? 'done' : 'now')
     setRunning(loadRun())
     setCardioRun(loadCardio())
     setForm(null)
+    setFormPhoto(null)
     api<{ workouts: Workout[] }>('/workouts').then((r) => setWorkouts(r.workouts)).catch(() => setWorkouts([]))
     api<{ recent: Recent[]; counts: Record<string, number> }>('/workout-sessions/recent')
       .then((r) => {
@@ -83,7 +105,7 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
 
   const switchTab = (t: Tab) => {
     setTab(t)
-    setForm(null)
+    closeForm()
     localStorage.setItem(TAB_KEY, t)
   }
 
@@ -102,7 +124,6 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
   /** Depois de registrar: fecha, atualiza as telas e oferece desfazer ou ajustar. */
   const registered = (s: WorkoutSessionData) => {
     onClose()
-    window.setTimeout(() => shareToGroups(s.id), 450) // depois que a folha fecha
     notifyChanged()
     navigator.vibrate?.([40, 60, 40])
     toast({
@@ -261,7 +282,7 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
                     hint={a.kind === 'workout' ? `Treino da ficha · ${a.workout.items.length} ${a.workout.items.length === 1 ? 'exercício' : 'exercícios'}` : a.exercise.muscle_group === 'cardio' ? 'Cardio · tempo e distância' : prescription(defaultPrescription(a.exercise))}
                     favorite={a.kind === 'exercise' && !!a.favorite}
                     chevron
-                    onClick={() => setForm(a)}
+                    onClick={() => chooseActivity(a)}
                   />
                 ))}
                 <button onClick={() => go('/registrar-treino?avulso=1')} className="flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-line p-3 text-left active:scale-[0.98]">
@@ -276,7 +297,8 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
           </>
         )}
 
-        {tab === 'done' && form && <QuickLog activity={form} last={recent?.find((r) => r.key === form.key) ?? null} onBack={() => setForm(null)} onDone={registered} onEdit={form.kind === 'workout' ? () => editWorkout(form) : undefined} />}
+        <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => onActivityPhoto(e.target.files?.[0])} />
+        {tab === 'done' && form && <QuickLog activity={form} initialPhoto={formPhoto} last={recent?.find((r) => r.key === form.key) ?? null} onBack={closeForm} onDone={registered} onEdit={form.kind === 'workout' ? () => editWorkout(form) : undefined} />}
 
         {!form && (
           <button onClick={() => go('/historico-treinos')} className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-soft text-sm font-bold text-link active:scale-[0.98]">
@@ -341,7 +363,7 @@ function ActivityBadge({ activity, fallback }: { activity?: Activity; fallback?:
  * Registro rápido de uma atividade já feita: duração, km (se fizer sentido) e quando.
  * Vem preenchido com a última vez.
  */
-function QuickLog({ activity, last, onBack, onDone, onEdit }: { activity: Activity; last: WorkoutSessionData | null; onBack: () => void; onDone: (s: WorkoutSessionData) => void; onEdit?: () => void }) {
+function QuickLog({ activity, initialPhoto, last, onBack, onDone, onEdit }: { activity: Activity; initialPhoto: Blob | null; last: WorkoutSessionData | null; onBack: () => void; onDone: (s: WorkoutSessionData) => void; onEdit?: () => void }) {
   const toast = useToast()
   const isWorkout = activity.kind === 'workout'
   const exercise = activity.kind === 'exercise' ? activity.exercise : null
@@ -362,20 +384,13 @@ function QuickLog({ activity, last, onBack, onDone, onEdit }: { activity: Activi
   const [km, setKm] = useState(lastKm ? String(lastKm).replace('.', ',') : '')
   const [yesterday, setYesterday] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [photo, setPhoto] = useState<Blob | null>(null)
-  const [preview, setPreview] = useState<string | null>(null)
-  const photoInput = useRef<HTMLInputElement>(null)
+  const [photo, setPhoto] = useState<Blob | null>(initialPhoto)
 
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
+  // Postar nos grupos: os ativos já vêm marcados (precisa de foto)
+  const groupPost = useGroupPost(null)
+  const posting = groupPost.count > 0 && !!photo
 
-  const pickPhoto = async (file: File) => {
-    const blob = await compressImage(file)
-    setPhoto(blob)
-    setPreview(URL.createObjectURL(blob))
-    if (photoInput.current) photoInput.current.value = ''
-  }
-
-  // Foto junto do registro: vira o check-in do treino (sem internet, vai para a fila)
+  // Foto (obrigatória) junto do registro: vira o check-in do treino (sem internet, vai para a fila)
   const sendPhoto = async (sessionId: number) => {
     if (!photo) return
     try {
@@ -395,6 +410,7 @@ function QuickLog({ activity, last, onBack, onDone, onEdit }: { activity: Activi
   const kmNum = Number(km.replace(',', '.')) || 0
 
   const save = async () => {
+    if (!photo) return
     setSaving(true)
     const end = Date.now() - (yesterday ? 24 * 3600_000 : 0)
     const exercises = isWorkout
@@ -417,6 +433,7 @@ function QuickLog({ activity, last, onBack, onDone, onEdit }: { activity: Activi
       })
       if (isWorkout) clearAdjusted(activity.workout.id)
       await sendPhoto(r.session.id)
+      if (posting) await groupPost.post(r.session.id)
       onDone(r.session)
     } catch (e) {
       toast({ text: (e as ApiError).message })
@@ -448,6 +465,10 @@ function QuickLog({ activity, last, onBack, onDone, onEdit }: { activity: Activi
           </button>
         )}
       </div>
+
+      {/* Foto obrigatória: normalmente já vem escolhida (o seletor abre ao tocar na atividade).
+          Sem ela (voltando do cronômetro ou da edição), o seletor abre aqui. */}
+      <WorkoutPhotoField photo={photo} onChange={setPhoto} autoOpen={!initialPhoto} />
 
       {adjusted && (
         <div className="-mt-1 flex items-center justify-between gap-3 rounded-xl bg-primary/10 px-3 py-2 text-xs">
@@ -525,33 +546,11 @@ function QuickLog({ activity, last, onBack, onDone, onEdit }: { activity: Activi
         </div>
       </div>
 
-      {/* Foto (opcional): abre a câmera e vai junto com o registro */}
-      <input ref={photoInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => e.target.files?.[0] && pickPhoto(e.target.files[0])} />
-      {preview ? (
-        <div className="flex items-center gap-3 rounded-2xl bg-soft p-2 pr-3">
-          <img src={preview} alt="Foto do treino" className="size-12 shrink-0 rounded-xl object-cover" />
-          <span className="min-w-0 flex-1 text-sm font-semibold">Foto adicionada</span>
-          <button onClick={() => photoInput.current?.click()} className="text-sm font-semibold text-link">Trocar</button>
-          <button
-            onClick={() => {
-              setPhoto(null)
-              setPreview(null)
-            }}
-            aria-label="Remover foto"
-            className="flex size-9 items-center justify-center rounded-full text-muted active:bg-surface"
-          >
-            <X className="size-5" />
-          </button>
-        </div>
-      ) : (
-        <button onClick={() => photoInput.current?.click()} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-line text-sm font-semibold text-link active:bg-soft">
-          <Camera className="size-5" /> Adicionar foto <span className="font-normal text-muted">(opcional)</span>
-        </button>
-      )}
+      <GroupPostChips state={groupPost} />
 
       {/* O botão resume o que vai ser salvo */}
-      <Button onClick={save} loading={saving}>
-        <Check className="size-5" strokeWidth={3} /> Registrar {min} min{yesterday ? ' de ontem' : ''}
+      <Button onClick={save} loading={saving} disabled={!photo}>
+        <Check className="size-5" strokeWidth={3} /> {!photo ? 'Adicione a foto para registrar' : posting ? `Registrar e postar (${groupPost.count})` : `Registrar ${min} min${yesterday ? ' de ontem' : ''}`}
       </Button>
     </section>
   )

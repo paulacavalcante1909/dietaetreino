@@ -47,7 +47,7 @@ export function GroupPage() {
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-soft text-xl">{group.emoji}</span>
         <div className="min-w-0">
           <h1 className="truncate text-lg leading-tight font-bold">{group.name}</h1>
-          <p className="truncate text-xs text-muted">{group.active ? periodLabel(group) : 'Desafio encerrado'}</p>
+          <p className="truncate text-xs text-muted">{group.status === 'ended' ? 'Desafio encerrado' : group.status === 'upcoming' ? `Começa em ${periodLabel(group).split(' – ')[0]}` : periodLabel(group)}</p>
         </div>
       </header>
 
@@ -219,7 +219,7 @@ function Feed({ group, onChanged }: { group: GroupDetail; onChanged: () => void 
   }
 
   if (!posts) return <div className="h-64 animate-pulse rounded-2xl bg-soft" />
-  if (posts.length === 0) return <EmptyState title="Nenhum treino ainda" text="Ao terminar um treino, escolha este grupo em “Compartilhar nos grupos”." />
+  if (posts.length === 0) return <EmptyState title="Nenhum treino ainda" text="Ao registrar um treino com foto, deixe este grupo marcado em “Postar nos grupos”." />
 
   return (
     <div className="space-y-4">
@@ -421,7 +421,7 @@ function About({ group, onChanged }: { group: GroupDetail; onChanged: () => void
           <li>📅 {group.ends_on ? periodLabel(group) : 'Sem data para acabar (placar do mês e geral)'}</li>
           <li>📸 Só vale treino <strong>com foto</strong></li>
           <li>🏅 <strong>{scoringLabel(group.scoring, group.min_minutes)}</strong></li>
-          <li>🔒 No grupo aparecem só os treinos compartilhados: alimentação, peso e jejum nunca</li>
+          <li>🔒 No grupo aparecem só os treinos postados: alimentação, peso e jejum nunca</li>
         </ul>
         {group.description && <p className="mt-2 px-1 text-sm text-muted">{group.description}</p>}
       </section>

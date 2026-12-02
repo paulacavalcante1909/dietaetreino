@@ -110,11 +110,12 @@ Tela única com abas **Buscar · Recentes · Favoritos · Receitas · Meus alime
 
 - **US-28b Check-in do treino** (estilo "GymRats"): escolho um treino da minha ficha (ex.: Treino B) e tiro/envio uma **foto do dia**. O check-in fica registrado com data, hora, treino e foto.
 - **US-28c** Vejo meus check-ins em um calendário/galeria, com sequência de dias (streak) e total de treinos no mês.
-- **US-28d** Posso excluir um check-in (e a foto).
+- **US-28d** Posso excluir um treino (com a foto). Só a foto, não: ela é obrigatória.
 
 **Critérios de aceite**
 - Séries: 1–10; repetições: 1–100 ou texto livre curto (ex.: "até a falha", "30 s").
 - Sem registro de carga, cronômetro ou histórico de execução na v1.
+- **Foto obrigatória em todo treino** (decisão de 2026-12-02), em todos os lugares: registrar treino feito (o seletor câmera/galeria é a primeira coisa a abrir), fim do treino da ficha/avulso e fim da corrida/pedal/caminhada (o seletor abre ao terminar). Sem foto, o botão de salvar fica bloqueado. A foto pode ser trocada no Editar, mas não removida. Treinos antigos sem foto continuam valendo.
 - Check-in: foto obrigatória (câmera ou galeria), comprimida no aparelho (máx. ~1600 px, JPEG) antes do envio; fotos privadas, servidas só para a dona da conta.
 - Check-ins são **privados** na v1 (decidido em 2026-11-24).
 

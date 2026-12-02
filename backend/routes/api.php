@@ -152,6 +152,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/groups', [GroupController::class, 'store']);
     Route::post('/groups/join', [GroupController::class, 'join'])->middleware('throttle:20,1');
     Route::post('/groups/share', [GroupController::class, 'share']);
+    Route::get('/groups/postable', [GroupController::class, 'postable']);
     Route::get('/groups/invite/{code}', [GroupController::class, 'preview'])->middleware('throttle:30,1');
     Route::get('/groups/{group}', [GroupController::class, 'show']);
     Route::put('/groups/{group}', [GroupController::class, 'update']);

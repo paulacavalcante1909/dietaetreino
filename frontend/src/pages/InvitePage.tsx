@@ -85,7 +85,7 @@ export function InvitePage() {
         <li className="flex items-center gap-2"><Users className="size-4 text-link" /> {group.members_count} {group.members_count === 1 ? 'participante' : 'participantes'}</li>
         <li>📅 {periodLabel(group)}</li>
         <li>📸 Vale treino com foto · 🏅 {scoringLabel(group.scoring, group.min_minutes)}</li>
-        <li>🔒 O grupo só vê os treinos que você compartilhar</li>
+        <li>🔒 O grupo só vê os treinos que você postar</li>
       </ul>
       <Button onClick={join} loading={joining}>Participar</Button>
       <Link to="/" className="text-sm font-semibold text-muted">Agora não</Link>

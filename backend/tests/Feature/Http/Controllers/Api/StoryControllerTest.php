@@ -21,7 +21,7 @@ class StoryControllerTest extends TestCase
         return $s;
     }
 
-    public function test_each_person_shows_the_latest_workout_until_the_next_one(): void
+    public function test_each_posted_workout_is_a_story_grouped_by_person(): void
     {
         $this->travelTo('2026-12-02 10:00');
         $ana = User::factory()->create(['name' => 'Ana']);
@@ -37,14 +37,14 @@ class StoryControllerTest extends TestCase
         $this->shared($stranger, $other['id'], '2026-12-02'); // de fora: não aparece
 
         $stories = $this->actingAs($ana)->getJson('/api/stories')->assertOk()->json('stories');
-        $this->assertSame(['Ana', 'Bia'], array_column(array_column($stories, 'user'), 'name')); // eu primeiro
-        $this->assertSame($latest->id, $stories[1]['session_id']); // só o mais recente da Bia
-        $this->assertFalse($stories[1]['seen']);
+        $this->assertSame(['Ana', 'Bia', 'Bia'], array_column(array_column($stories, 'user'), 'name')); // eu primeiro; os da Bia se acumulam
+        $this->assertSame($latest->id, $stories[2]['session_id']); // do mais antigo para o mais novo
+        $this->assertFalse($stories[2]['seen']);
 
         // Ana vê e reage; Bia vê quem viu e a reação
         $this->actingAs($ana)->postJson("/api/stories/{$latest->id}/view")->assertOk();
         $this->actingAs($ana)->postJson("/api/stories/{$latest->id}/reactions", ['emoji' => '🔥'])->assertJsonPath('active', true);
-        $this->assertTrue($this->actingAs($ana)->getJson('/api/stories')->json('stories.1.seen'));
+        $this->assertTrue($this->actingAs($ana)->getJson('/api/stories')->json('stories.2.seen'));
 
         $viewers = $this->actingAs($bia)->getJson("/api/stories/{$latest->id}/viewers")->assertOk()->json('viewers');
         $this->assertSame('Ana', $viewers[0]['user']['name']);
@@ -53,5 +53,27 @@ class StoryControllerTest extends TestCase
 
         // Quem não está em grupo comigo não vê
         $this->actingAs($stranger)->postJson("/api/stories/{$latest->id}/view")->assertNotFound();
+    }
+
+    public function test_story_disappears_after_24_hours_but_stays_in_the_group_feed(): void
+    {
+        $this->travelTo('2026-12-02 10:00');
+        $ana = User::factory()->create(['name' => 'Ana']);
+        $bia = User::factory()->create(['name' => 'Bia']);
+        $g = $this->actingAs($ana)->postJson('/api/groups', ['name' => 'G', 'starts_on' => '2026-12-01'])->json('group');
+        $this->actingAs($bia)->postJson('/api/groups/join', ['code' => $g['code']]);
+        $this->shared($bia, $g['id'], '2026-12-02');
+        $this->travelTo('2026-12-02 18:00');
+        $this->shared($bia, $g['id'], '2026-12-02'); // o segundo não toma o lugar do primeiro
+
+        $this->travelTo('2026-12-03 09:59');
+        $this->assertCount(2, $this->actingAs($ana)->getJson('/api/stories')->json('stories'));
+
+        $this->travelTo('2026-12-03 10:01'); // o das 10h passou das 24 h; o das 18h continua
+        $this->assertCount(1, $this->actingAs($ana)->getJson('/api/stories')->json('stories'));
+
+        $this->travelTo('2026-12-03 18:01');
+        $this->assertSame([], $this->actingAs($ana)->getJson('/api/stories')->json('stories'));
+        $this->assertCount(2, $this->actingAs($ana)->getJson("/api/groups/{$g['id']}/posts")->json('posts'));
     }
 }

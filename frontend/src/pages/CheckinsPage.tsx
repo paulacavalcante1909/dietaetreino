@@ -86,14 +86,6 @@ export function CheckinsPage() {
   }
 
   // Só a foto/anotação: o treino continua contando
-  const removePhoto = async (c: HistoryItem) => {
-    if (!(await ask({ title: 'Remover só a foto?', text: 'O treino continua no histórico.', confirmLabel: 'Remover foto', danger: true }))) return
-    await api(`/checkins/${c.id}`, { method: 'DELETE' })
-    setOpen(null)
-    toast({ text: 'Foto removida' })
-    load()
-  }
-
   return (
     <div className="safe-top mx-auto max-w-lg px-5 pt-4 pb-10">
       <header className="mb-5 flex items-center gap-3">
@@ -171,12 +163,9 @@ export function CheckinsPage() {
             {open.session && <SessionSummary session={open.session} />}
             {open.note && <p className="rounded-2xl bg-soft p-3 text-sm">{open.note}</p>}
             {open.onlySession && (
-              <Button onClick={() => navigate(`/registrar-treino?sessao=${open.session!.id}`)}>
+              <Button onClick={() => navigate(`/treino/${open.session!.id}?editar=1`)}>
                 <Camera className="size-5" /> Adicionar foto
               </Button>
-            )}
-            {!open.onlySession && open.session && open.photo_url && (
-              <button onClick={() => removePhoto(open)} className="w-full py-1 text-sm font-semibold text-muted">Remover só a foto</button>
             )}
             <Button variant="danger" onClick={() => remove(open)}>
               <Trash2 className="size-5" /> Remover este treino

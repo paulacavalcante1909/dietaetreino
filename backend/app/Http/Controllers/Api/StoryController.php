@@ -16,12 +16,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
- * Stories dos grupos: o treino compartilhado mais recente de cada pessoa dos meus grupos
- * (fica até ela compartilhar outro). Um treino em vários grupos é um story só.
+ * Stories dos grupos: cada treino postado pelas pessoas dos meus grupos fica 24 h no ar e se acumula
+ * no círculo da pessoa (depois some; continua no mural do grupo). Um treino em vários grupos é um story só.
  */
 class StoryController extends Controller
 {
     public function __construct(private GroupNotifier $notifier) {}
+
+    /** Quanto tempo o story fica no ar */
+    public const HOURS = 24;
 
     public function index(Request $request): JsonResponse
     {
@@ -31,10 +34,11 @@ class StoryController extends Controller
             return response()->json(['stories' => []]);
         }
 
-        // Treino mais recente de cada pessoa, entre os posts dos meus grupos
+        // Cada treino postado nos meus grupos nas últimas 24 h (um por treino, mesmo em vários grupos)
         $latest = GroupPost::whereIn('group_id', $myGroups)
-            ->select('user_id', DB::raw('MAX(id) as id'))
-            ->groupBy('user_id')
+            ->where('created_at', '>=', now()->subHours(self::HOURS))
+            ->select('session_id', DB::raw('MAX(id) as id'))
+            ->groupBy('session_id')
             ->pluck('id');
         $posts = GroupPost::with(['user:id,name,avatar_path', 'session.checkin', 'group:id,name,emoji'])->whereIn('id', $latest)->get();
         $sessionIds = $posts->pluck('session_id');
@@ -74,8 +78,16 @@ class StoryController extends Controller
             ];
         });
 
-        // Eu primeiro; depois quem eu ainda não vi (mais recente primeiro); depois os já vistos
-        $sorted = $stories->sortBy(fn ($s) => [$s['is_me'] ? 0 : 1, $s['seen'] ? 1 : 0, -strtotime((string) $s['posted_at'])])->values();
+        // Agrupado por pessoa: eu primeiro; depois quem tem story que eu não vi (postou por último primeiro);
+        // depois quem eu já vi tudo. Dentro da pessoa, do mais antigo para o mais novo (ordem de assistir).
+        $sorted = $stories->groupBy(fn ($s) => $s['user']['id'])
+            ->sortBy(fn (Collection $items) => [
+                $items->first()['is_me'] ? 0 : 1,
+                $items->every(fn ($s) => $s['seen']) ? 1 : 0,
+                -$items->max(fn ($s) => strtotime((string) $s['posted_at'])),
+            ])
+            ->flatMap(fn (Collection $items) => $items->sortBy(fn ($s) => [strtotime((string) $s['posted_at']), $s['post_id']])->values())
+            ->values();
 
         return response()->json(['stories' => $sorted]);
     }

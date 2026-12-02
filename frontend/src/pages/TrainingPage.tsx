@@ -1,6 +1,6 @@
 import { ask } from '../components/Dialog'
-import { Camera, Download, Dumbbell, Flame, Pencil, Route, Share2, Timer, Trash2, Users } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Download, Dumbbell, Flame, Pencil, Route, Share2, Timer, Trash2, Users } from 'lucide-react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTheme } from '../lib/theme'
 import { notifyChanged } from '../components/Layout'
@@ -8,17 +8,16 @@ import { SessionEditor } from '../components/SessionEditor'
 import { ExerciseRow, exerciseLine } from '../components/SessionSummary'
 import { useToast } from '../components/Toast'
 import { Alert, BackButton, Button, Spinner } from '../components/ui'
-import { shareToGroups } from '../lib/groups'
+import { useGroupPost } from '../components/GroupPost'
 import { api, ApiError, apiUpload } from '../lib/api'
 import { parseIso } from '../lib/date'
-import { compressImage } from '../lib/image'
 import { isIOS, renderShareCard, saveImage, sessionStats, shareImage } from '../lib/shareCard'
 import type { WorkoutSessionData } from '../lib/types'
 import { fmtKm } from '../lib/workout'
 
 /**
  * Resumo de um treino feito: imagem para compartilhar (foto + números, estilo Strava),
- * exercícios, anotação, editar e remover. A foto é opcional.
+ * exercícios, anotação, editar e remover. Foto e "Postar nos grupos" ficam no Editar.
  */
 export function TrainingPage() {
   const { id } = useParams()
@@ -27,13 +26,11 @@ export function TrainingPage() {
   const [session, setSession] = useState<WorkoutSessionData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [card, setCard] = useState<{ blob: Blob; url: string } | null>(null)
-  const [uploading, setUploading] = useState(false)
   const [params] = useSearchParams()
   // "Ajustar" (vindo do registro rápido) já abre a edição
   const [editing, setEditing] = useState(params.get('editar') === '1')
   const [note, setNote] = useState('')
   const [sharing, setSharing] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
 
   const leave = () => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/historico-treinos', { replace: true }))
 
@@ -55,6 +52,8 @@ export function TrainingPage() {
   // A imagem de compartilhar é a própria prévia: o que você vê é o que vai
   const photoUrl = session?.checkin?.photo_url ?? null
   const { theme } = useTheme()
+  // Em quais grupos já está / ainda pode entrar (atualiza quando o treino muda)
+  const groupPost = useGroupPost(session?.id, !!session, session)
   const ios = isIOS()
   useEffect(() => {
     if (!session) return
@@ -80,25 +79,8 @@ export function TrainingPage() {
     await load()
   }
 
-  const onPhoto = async (file: File | undefined) => {
-    if (!file || !session) return
-    setUploading(true)
-    try {
-      await sendCheckin({}, await compressImage(file))
-      toast({ text: 'Foto adicionada 📸' })
-    } catch (e) {
-      toast({ text: (e as ApiError).message })
-    } finally {
-      setUploading(false)
-      if (input.current) input.current.value = ''
-    }
-  }
-
-  // Pelo Editar: troca (blob) ou remove (null) a foto
-  const changePhoto = async (photo: Blob | null) => {
-    if (photo) await sendCheckin({}, photo)
-    else await sendCheckin({ remove_photo: '1' })
-  }
+  // Pelo Editar: troca a foto (obrigatória, não dá para remover)
+  const changePhoto = (photo: Blob) => sendCheckin({}, photo)
 
   const saveNote = async () => {
     if (!session || note.trim() === (session.checkin?.note ?? '')) return
@@ -145,19 +127,7 @@ export function TrainingPage() {
       {/* Prévia da imagem de compartilhar */}
       <div className="relative overflow-hidden rounded-[var(--radius-card)] bg-soft shadow-lg">
         {card ? <img src={card.url} alt={`Resumo do treino ${session.workout_name}`} className="aspect-[4/5] w-full object-cover" /> : <div className="aspect-[4/5] w-full animate-pulse" />}
-        {uploading && <div className="absolute inset-0 flex items-center justify-center bg-scrim/40"><Spinner /></div>}
       </div>
-      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
-
-      {/* Sem foto: atalho para pôr uma (trocar/remover ficam em Editar) */}
-      {!photoUrl && (
-        <div className="mt-3">
-          <Button variant="ghost" onClick={() => input.current?.click()} loading={uploading}>
-            <Camera className="size-5" /> Adicionar foto
-          </Button>
-        </div>
-      )}
-
       {ios ? (
         /* iPhone: salvar na galeria só pela folha de compartilhar ("Salvar Imagem") */
         <div className="mt-2">
@@ -176,9 +146,14 @@ export function TrainingPage() {
         </div>
       )}
 
-      <button onClick={() => shareToGroups(session.id, true)} className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-soft text-sm font-bold text-link active:scale-[0.98]">
-        <Users className="size-4" /> Compartilhar nos grupos
-      </button>
+      {/* Postar nos grupos: foto e grupos ficam no Editar */}
+      {groupPost.groups.length > 0 ? (
+        <button onClick={() => setEditing(true)} className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-soft text-sm font-bold text-link active:scale-[0.98]">
+          <Users className="size-4" /> {photoUrl ? 'Postar nos grupos' : 'Adicionar foto e postar nos grupos'}
+        </button>
+      ) : groupPost.posted.length > 0 ? (
+        <p className="mt-3 text-center text-xs text-muted">✓ Postado em {groupPost.posted.map((g) => `${g.emoji} ${g.name}`).join(', ')}</p>
+      ) : null}
 
       {/* Números */}
       <div className={`mt-5 grid gap-2 text-center ${st.km > 0 ? 'grid-cols-4' : 'grid-cols-3'}`}>
@@ -220,6 +195,7 @@ export function TrainingPage() {
         onClose={() => setEditing(false)}
         photoUrl={photoUrl}
         onPhoto={changePhoto}
+        onPosted={load}
         onSaved={(s) => {
           setSession((old) => ({ ...s, checkin: s.checkin ?? old?.checkin ?? null }))
           notifyChanged()

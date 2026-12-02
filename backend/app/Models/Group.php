@@ -50,6 +50,17 @@ class Group extends Model
         return $this->members()->where('user_id', $user->id)->first();
     }
 
+    /** upcoming = ainda não começou · active = em andamento · ended = acabou */
+    public function status(?string $today = null): string
+    {
+        $today ??= now()->toDateString();
+        if ($this->starts_on->toDateString() > $today) {
+            return 'upcoming';
+        }
+
+        return $this->ends_on && $this->ends_on->toDateString() < $today ? 'ended' : 'active';
+    }
+
     /** Aceita treinos hoje? (dentro do período) */
     public function active(?string $today = null): bool
     {

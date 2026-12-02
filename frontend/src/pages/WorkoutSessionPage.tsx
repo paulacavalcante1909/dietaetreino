@@ -1,7 +1,7 @@
 import { ask } from '../components/Dialog'
-import { Camera, Check, CloudUpload, Dumbbell, Flame, Pause, Pencil, Play, Timer, X } from 'lucide-react'
+import { Check, CloudUpload, Dumbbell, Flame, Pause, Pencil, Play, Timer, X } from 'lucide-react'
 import { HoldToDragItem } from '../components/HoldToDrag'
-import { enqueue, isOffline, newRef } from '../lib/outbox'
+import { enqueue, flush, isOffline, newRef } from '../lib/outbox'
 import { ExerciseRow, exerciseLine } from '../components/SessionSummary'
 import { AnimatePresence, motion, Reorder } from 'framer-motion'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -13,8 +13,8 @@ import { SetsSheet } from '../components/SetsSheet'
 import { hasDistance, isTimed, minutesOf, prescription, secondsOf } from '../lib/workout'
 import { useToast } from '../components/Toast'
 import { Alert, BackButton, Button, Mascot, Spinner } from '../components/ui'
-import { shareToGroups } from '../lib/groups'
-import { api, ApiError } from '../lib/api'
+import { GroupPostChips, useGroupPost, WorkoutPhotoField } from '../components/GroupPost'
+import { api, ApiError, apiUpload } from '../lib/api'
 import {
   clearRun, clock, durationLabel, loadRun, looseName, newRun, REST_OPTIONS, runPath, restDoneAlert, unlockAudio, useNow, useRun, useWakeLock,
   type RunItem, type RunState,
@@ -702,6 +702,12 @@ function FinishedView({ run, setRun }: { run: RunState; setRun: SetRun }) {
   // Salva o treino no servidor (uma vez); fica registrado mesmo sem check-in
   const offline = !run.sessionId && !!run.sessionRef
 
+  // Foto + "Postar nos grupos" aqui mesmo (os grupos já vêm marcados; precisa de foto)
+  const [photo, setPhoto] = useState<Blob | null>(null)
+  const [finishing, setFinishing] = useState(false)
+  const groupPost = useGroupPost(run.sessionId, !!run.sessionId)
+  const posting = !!photo && !!run.sessionId && groupPost.count > 0
+
   const inFlight = useRef(false)
   const save = async () => {
     if (run.sessionId || run.sessionRef || inFlight.current) return
@@ -749,6 +755,34 @@ function FinishedView({ run, setRun }: { run: RunState; setRun: SetRun }) {
   const leave = (to: string) => {
     clearRun()
     navigate(to, { replace: true })
+  }
+
+  /** Concluir: envia a foto (vira o check-in), posta nos grupos marcados e sai. */
+  const conclude = async () => {
+    if (!photo) return
+    setFinishing(true)
+    const queue = async () => {
+      await enqueue({ kind: 'checkin', fields: run.sessionId ? { session_id: String(run.sessionId) } : {}, sessionRef: run.sessionId ? undefined : (run.sessionRef ?? undefined), photo })
+      flush()
+    }
+    if (run.sessionId) {
+      try {
+        const form = new FormData()
+        form.append('session_id', String(run.sessionId))
+        form.append('photo', photo, 'treino.jpg')
+        await apiUpload('/checkins', form)
+        if (posting) await groupPost.post(run.sessionId)
+      } catch (e) {
+        if (!isOffline(e)) {
+          // A foto é obrigatória: fica na tela para tentar de novo
+          toast({ text: `Não foi possível enviar a foto: ${(e as ApiError).message}` })
+          setFinishing(false)
+          return
+        }
+        await queue()
+      }
+    } else await queue()
+    leave('/')
   }
 
   // Desfazer: apaga o treino salvo (e as calorias gastas dele)
@@ -810,23 +844,11 @@ function FinishedView({ run, setRun }: { run: RunState; setRun: SetRun }) {
       )}
 
       <div className="mt-auto space-y-3 pt-8">
-        <Button
-          onClick={() => {
-            const id = run.sessionId
-            leave('/')
-            if (id) window.setTimeout(() => shareToGroups(id), 300)
-          }}
-          disabled={!run.sessionId && !run.sessionRef}
-          loading={saving}
-        >
-          <Check className="size-5" strokeWidth={3} /> Concluir
-        </Button>
-        <Button
-          variant="ghost"
-          onClick={() => leave(run.sessionId ? `/treino/${run.sessionId}` : `/registrar-treino?ref=${run.sessionRef}`)}
-          disabled={!run.sessionId && !run.sessionRef}
-        >
-          <Camera className="size-5" /> Foto e compartilhar
+        {/* Foto obrigatória: o seletor (câmera ou galeria) abre assim que o treino termina */}
+        <WorkoutPhotoField photo={photo} onChange={setPhoto} autoOpen />
+        <GroupPostChips state={groupPost} />
+        <Button onClick={conclude} disabled={(!run.sessionId && !run.sessionRef) || !photo} loading={saving || finishing}>
+          <Check className="size-5" strokeWidth={3} /> {!photo ? 'Adicione a foto para concluir' : posting ? `Concluir e postar (${groupPost.count})` : 'Concluir'}
         </Button>
       </div>
     </div>

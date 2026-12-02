@@ -191,7 +191,7 @@ export function RemindersPage() {
         <Section icon={<Users className="size-4" />} title="Grupos">
           <ToggleRow label="Reações e comentários" hint="No seu treino compartilhado" value={s.group_activity} onChange={(v) => set('group_activity', v)} />
           <ToggleRow label="Passaram você no placar" hint="Quando alguém fica à sua frente" value={s.group_overtaken} onChange={(v) => set('group_overtaken', v)} />
-          <ToggleRow label="Cada treino novo no grupo" hint="Quando alguém do grupo compartilhar um treino" value={s.group_posts} onChange={(v) => set('group_posts', v)} />
+          <ToggleRow label="Cada treino novo no grupo" hint="Quando alguém do grupo postar um treino" value={s.group_posts} onChange={(v) => set('group_posts', v)} />
         </Section>
 
         <Section icon={<Moon className="size-4" />} title="Sem exagero">

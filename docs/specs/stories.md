@@ -21,21 +21,21 @@
 ### Aba Grupos
 1. **Fileira de stories** (rolagem lateral):
    - primeiro **"Seu treino"**: com "+" se ainda não compartilhou hoje (abre o registro/compartilhar), ou com o seu story;
-   - depois **as pessoas** dos meus grupos, cada uma com o **treino mais recente** que compartilhou. **Anel colorido** = ainda não vi; **anel cinza** = já vi. Quem postou e eu não vi vem primeiro.
+   - depois **as pessoas** dos meus grupos, um círculo por pessoa com **todos os treinos que ela postou nas últimas 24 h**. **Anel colorido** = ainda não vi; **anel cinza** = já vi. Quem postou e eu não vi vem primeiro.
 2. **Placares**, um cartão por grupo:
    - emoji, nome, barra de dias, **top 3 com foto** e **minha posição**;
    - tocar abre o grupo (Placar | Treinos | Sobre, como hoje).
 3. Botões **Criar grupo** e **Entrar** no topo, como hoje.
 
 ### Tela do story (cheia, vertical)
-- **Barrinha no topo** (o treino mais recente da pessoa), passando sozinha em ~6 s para a próxima pessoa.
+- **Barrinhas no topo**, uma por treino da pessoa, passando sozinhas a cada ~6 s; depois do último, vai para a próxima pessoa. Abre no primeiro que eu ainda não vi.
 - **Foto do treino** em tela cheia. Por cima: nome e foto da pessoa, "há 2 h", **nome do treino**, **tempo · kcal · km** e "em 🔥 Desafio de dezembro, 💪 Academia".
 - **Toques:** direita = próximo · esquerda = anterior · **segurar** = pausar · **deslizar para baixo** = fechar · deslizar para o lado = próxima pessoa.
 - **Embaixo:** reações **💪 🔥 👏** (um toque, com animação) e **"Responder…"**. A resposta vira um **comentário** no treino, sem mensagem privada.
 - **Meu próprio story:** mostra **quem viu** e as reações, e tem um "⋯" para remover do grupo.
 
 ### O que continua
-- O **mural (aba Treinos)** de cada grupo guarda o histórico completo. Os stories são só a vitrine do treino mais recente de cada pessoa.
+- O **mural (aba Treinos)** de cada grupo guarda o histórico completo. Os stories são só a vitrine das últimas 24 h.
 - As **mesmas regras**: foto obrigatória, só treinos compartilhados, só quem está em grupo comigo vê.
 
 ## 3. Técnico (resumo)
@@ -48,6 +48,6 @@
 ## 4. Decisões (2026-12-02)
 
 1. **Opção B** (stories por pessoa, misturando os grupos; placares embaixo).
-2. O story de cada pessoa é o **treino compartilhado mais recente** e fica **até o próximo check-in** dela (não expira em 24 h).
+2. **Cada treino postado é um story** e fica **24 horas** no ar, contadas de quando foi postado. Os stories da mesma pessoa **se acumulam** no círculo dela (um não toma o lugar do outro) e tocam em sequência, do mais antigo para o mais novo, com uma barrinha por treino. Depois de 24 h, cada um some dos stories e continua só no mural do grupo (Grupo → Treinos). *(Revisto em 2026-12-02; antes ficava só o mais recente, até o próximo check-in.)*
 3. **Mostra quem viu** o meu story.
 4. "Responder" vira **comentário** no treino (no grupo em comum mais recente).
