@@ -40,8 +40,8 @@ export const TONE_COLOR: Record<Tone, string> = { good: 'var(--color-fiber)', ba
 
 const kgW = (n: number) => Math.abs(n).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-/** "Perdendo ~0,4 kg por semana" / "Ganhando ~0,3 kg por semana" / "Peso estável" */
-export function paceLabel(rate: number): { emoji: string; text: string } {
-  if (Math.abs(rate) < 0.1) return { emoji: '➡️', text: 'Peso estável' }
-  return rate < 0 ? { emoji: '📉', text: `Perdendo ~${kgW(rate)} kg por semana` } : { emoji: '📈', text: `Ganhando ~${kgW(rate)} kg por semana` }
+/** "Perdendo 0,4 kg" (por semana) / "Ganhando 0,3 kg" / "Peso estável" */
+export function paceLabel(rate: number): { text: string; weekly: boolean } {
+  if (Math.abs(rate) < 0.1) return { text: 'Peso estável', weekly: false }
+  return { text: `${rate < 0 ? 'Perdendo' : 'Ganhando'} ${kgW(rate)} kg`, weekly: true }
 }

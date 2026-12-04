@@ -1,4 +1,4 @@
-import { animate, AnimatePresence, motion, useMotionValue, type PanInfo } from 'framer-motion'
+import { animate, AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion'
 import { ChevronDown, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -26,7 +26,7 @@ export function MacroLine({ entries, className = '' }: { entries: Entry[]; class
 /** Itens de uma refeição: deslizar exclui, tocar edita; com o horário do registro. */
 function EntryList({ meal, onEdit, onRemove }: { meal: DayMeal; onEdit: (e: Entry) => void; onRemove: (e: Entry) => void }) {
   return (
-    <motion.ul initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden border-t border-line">
+    <motion.ul initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden rounded-b-[var(--radius-card)] border-t border-line">
       <AnimatePresence initial={false}>
         {meal.entries.map((e) => (
           <motion.li key={e.id} layout initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, height: 0 }}>
@@ -164,6 +164,7 @@ function SwipeRow({ children, onTap, onDelete, label }: { children: ReactNode; o
   const [open, setOpen] = useState(false)
   const dragged = useRef(false)
   const x = useMotionValue(0)
+  const shown = useTransform(x, [-8, 0], [1, 0]) // fechada, o vermelho não vaza no canto do cartão
 
   const settle = (next: boolean) => {
     setOpen(next)
@@ -177,14 +178,15 @@ function SwipeRow({ children, onTap, onDelete, label }: { children: ReactNode; o
 
   return (
     <div className="relative overflow-hidden">
-      <button
+      <motion.button
+        style={{ opacity: shown }}
         onClick={onDelete}
         tabIndex={open ? 0 : -1}
         aria-label={`Excluir ${label}`}
         className="absolute inset-y-0 right-0 flex w-24 items-center justify-center gap-1 bg-coral text-sm font-bold text-white"
       >
         <Trash2 className="size-4" /> Excluir
-      </button>
+      </motion.button>
       <motion.button
         style={{ x }}
         drag="x"

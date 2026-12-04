@@ -23,7 +23,7 @@ import { entryBody, foodPlateItem, plateKcal, plateName, type PlateItem } from '
 import type { DayData, Entry, FoodDetail, Meal, RecipeDetail, RecipeSummary } from '../lib/types'
 import { useModules } from '../lib/modules'
 import { duration, type FastingData } from '../lib/fasting'
-import { useBottomInset } from '../lib/viewport'
+import { useBottomInset, useVisibleArea } from '../lib/viewport'
 
 /**
  * "Salvar refeição" só aparece quando o mesmo prato (mesmos alimentos) já foi registrado antes.
@@ -58,7 +58,6 @@ export function AddFoodPage() {
   const [recipe, setRecipe] = useState<RecipeSummary | null>(null)
   const [scanning, setScanning] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
-  const [searching, setSearching] = useState(false)
   const [editing, setEditing] = useState<Entry | null>(null)
   // Prato: o que vai entrar na refeição (registrado tudo junto)
   const [plate, setPlate] = useState<PlateItem[]>([])
@@ -68,7 +67,7 @@ export function AddFoodPage() {
   // Toque num item do prato: reabre a ficha para trocar a quantidade
   const [replacing, setReplacing] = useState<string | null>(null)
   const bottomInset = useBottomInset()
-  const typing = bottomInset > 120 // teclado aberto: a barra do prato sai do caminho
+  const typing = useVisibleArea().keyboard // teclado aberto: a barra do prato sai do caminho
   // Encerrar a busca (foi para o prato) ou começar uma ("Adicionar mais alimentos")
   const [searchReset, setSearchReset] = useState(0)
   const [searchFocus, setSearchFocus] = useState(0)
@@ -101,9 +100,6 @@ export function AddFoodPage() {
   useEffect(() => {
     loadDay()
   }, [loadDay, refreshKey])
-  useEffect(() => {
-    if (searching) window.scrollTo(0, 0)
-  }, [searching])
   const dayMeal = day?.meals.find((m) => m.id === mealId)
 
   const goHome = () => navigate(`/${date === isoDate() ? '' : `?data=${date}`}`, { replace: true })
@@ -309,13 +305,13 @@ export function AddFoodPage() {
 
   return (
     <div className={`safe-top mx-auto flex min-h-full max-w-lg flex-col px-5 pt-4 ${plate.length ? 'pb-36' : 'pb-8'}`}>
-      {!searching && <header className="mb-3 flex items-center gap-3">
+      <header className="mb-3 flex items-center gap-3">
         <BackButton onClick={leave} />
         <h1 className="text-xl font-bold">Registrar refeição</h1>
-      </header>}
+      </header>
 
       {/* Em qual refeição: todas à vista, a atual destacada (a do horário já vem escolhida) */}
-      <div ref={mealChips} hidden={searching} className="relative -mx-5 mb-3 overflow-x-auto px-5 [scrollbar-width:none]" role="radiogroup" aria-label="Refeição">
+      <div ref={mealChips} className="relative -mx-5 mb-3 overflow-x-auto px-5 [scrollbar-width:none]" role="radiogroup" aria-label="Refeição">
         <div className="flex gap-2">
           {meals.length === 0 && [0, 1, 2].map((i) => <span key={i} className="h-10 w-28 shrink-0 animate-pulse rounded-full bg-soft" />)}
           {meals.filter((m) => m.active || m.id === mealId).map((m) => {
@@ -340,19 +336,19 @@ export function AddFoodPage() {
       </div>
 
       {/* O que já foi registrado nesta refeição hoje (recolhido) */}
-      {dayMeal && dayMeal.entries.length > 0 && !searching && (
+      {dayMeal && dayMeal.entries.length > 0 && (
         <div className="mb-4">
           <MealHistory meal={dayMeal} onEdit={setEditing} onChange={() => setRefreshKey((k) => k + 1)} />
         </div>
       )}
 
       {/* "Igual a ontem" só enquanto a refeição de hoje ainda está vazia */}
-      {!searching && mealId > 0 && day && !dayMeal?.entries.length && (
+      {mealId > 0 && day && !dayMeal?.entries.length && (
         <MealSuggestions mealId={mealId} mealName={mealName} date={date} refreshKey={refreshKey} onAdded={() => setRefreshKey((k) => k + 1)} onRemoved={() => setRefreshKey((k) => k + 1)} />
       )}
 
       {/* A IA monta o prato pela foto */}
-      {mealId > 0 && <div hidden={searching}><PlatePhoto autoOpen={params.get('foto') === '1'} onUse={usePhoto} /></div>}
+      {mealId > 0 && <PlatePhoto autoOpen={params.get('foto') === '1'} onUse={usePhoto} />}
 
       {mealId === 0 && <div className="h-40 animate-pulse rounded-[var(--radius-card)] bg-soft" />}
       {mealId > 0 && <FoodSearch
@@ -369,7 +365,6 @@ export function AddFoodPage() {
           setRecipe(r)
         }}
         onScan={() => setScanning(true)}
-        onSearchMode={setSearching}
         resetKey={searchReset}
         focusKey={searchFocus}
         onCreateFood={(q) => navigate(`/alimentos/novo?${new URLSearchParams({ data: date, refeicao: String(mealId), ...(q ? { nome: q } : {}) })}`)}

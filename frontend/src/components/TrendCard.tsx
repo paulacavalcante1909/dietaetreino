@@ -1,12 +1,11 @@
-import { ChevronRight, Scale } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { addDays, isoDate, parseIso } from '../lib/date'
-import { balanceTone, OBJECTIVE_LABEL, paceLabel, paceTone, TONE_BG, TONE_COLOR, TONE_TEXT, type Objective, type Tone } from '../lib/objective'
+import { paceLabel, paceTone, TONE_COLOR, TONE_TEXT, type Objective, type Tone } from '../lib/objective'
 import { dateBr, kg, verdictLine, type GoalStatus, type WeightGoal } from '../lib/weightGoal'
 import { ObjectiveSheet } from './ObjectiveSheet'
-import { fmtKcal } from './Ring'
 
 interface Trend {
   objective: Objective | null
@@ -37,88 +36,87 @@ export function TrendCard({ embedded = false }: { embedded?: boolean }) {
   const { weight: w, goal, status, balance, objective } = t
   // Dentro da tela de peso, a meta já tem o próprio cartão
   const activeGoal = !embedded && goal && status && (!goal.achieved_at || status.verdict === 'reached') ? goal : null
-  const perDay = balance ? balance.kcal / balance.days : 0
-  // Atalho para se pesar: quando falta pesagem para o ritmo ou a última já tem 3 dias
+  const reached = !!activeGoal && status!.verdict === 'reached'
+  // Pesar: quando falta pesagem para o ritmo ou a última já tem 3 dias
   const askWeight = !embedded && (w.rate_kg_week === null || !w.last_date || w.last_date <= addDays(isoDate(), -3))
   const askObjective = !objective && !t.objective_answered
-  const bTone = balance ? balanceTone(objective, perDay) : 'neutral'
   const real = w.rate_kg_week !== null
   // Ritmo: real (balança) ou, sem pesagens suficientes, o estimado pelo que comeu
   const rate = real ? w.rate_kg_week! : (balance?.rate_kg_week ?? null)
-  const tone: Tone = rate !== null ? paceTone(objective, rate) : 'neutral'
+  const tone: Tone = reached ? 'good' : rate !== null ? paceTone(objective, rate) : 'neutral'
   const pace = rate !== null ? paceLabel(rate) : null
-  const verdict = activeGoal && status ? verdictLine(status, activeGoal) : null
-  const pct = activeGoal && status ? Math.round(status.progress * 100) : null
+
+  // Uma resposta e uma frase; o resto (comida × gasto, constância) fica no Resumo, a um toque
+  const title = reached ? 'Você chegou à sua meta 🎉' : pace ? pace.text : w.current_kg !== null ? `${kg(w.current_kg)} kg` : 'Acompanhe seu peso'
+  const phrase = reached
+    ? 'Quer manter o peso ou definir uma nova meta?'
+    : real
+      ? activeGoal
+        ? goalPhrase(status!, activeGoal)
+        : tone === 'good' ? 'Na direção do seu objetivo' : tone === 'bad' ? 'Na direção contrária ao seu objetivo' : w.current_kg !== null ? `${kg(w.current_kg)} kg hoje` : ''
+      : balance
+        ? 'Estimativa pela comida. Pese-se para confirmar.'
+        : w.current_kg !== null ? 'Pese-se 2x por semana para ver seu ritmo' : 'Veja se está perdendo ou ganhando'
 
   return (
     <>
-      <div className="rounded-[var(--radius-card)] bg-surface p-4 shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)]">
+      <div className="relative rounded-[var(--radius-card)] bg-surface p-4 shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)]">
         <Wrap embedded={embedded}>
-          <div className="flex items-start gap-3">
+          <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-muted">Seu rumo{objective ? ` · objetivo: ${OBJECTIVE_LABEL[objective]}` : ''}</p>
-              {pace ? (
-                <p className={`text-lg leading-snug font-extrabold ${TONE_TEXT[tone]}`}>
-                  {pace.emoji} {pace.text}
-                  {!real && <span className="ml-1 text-xs font-semibold text-muted">(estimado)</span>}
-                </p>
-              ) : (
-                <p className="text-lg leading-snug font-extrabold">{w.current_kg !== null ? `${kg(w.current_kg)} kg` : 'Acompanhe seu peso'}</p>
-              )}
-              <p className="text-sm text-muted">
-                {activeGoal && verdict
-                  ? `${pace && w.current_kg !== null ? `${kg(w.current_kg)} kg → ` : ''}meta ${kg(activeGoal.target_kg)} kg em ${dateBr(activeGoal.target_date)} · ${verdict.emoji} ${verdict.title}`
-                  : real && w.current_kg !== null
-                    ? `${kg(w.current_kg)} kg hoje (pela tendência)`
-                    : !real && balance
-                      ? 'Pelo que você comeu nos últimos dias'
-                      : w.current_kg !== null
-                        ? 'Pese-se 2x por semana para ver seu ritmo'
-                        : 'Registre seu peso para ver se está perdendo ou ganhando'}
+              <p className="text-xs font-semibold text-muted">Seu rumo</p>
+              <p className={`mt-0.5 text-lg leading-snug font-extrabold ${tone === 'neutral' ? '' : TONE_TEXT[tone]}`}>
+                {title}
+                {pace?.weekly && !reached && <span className="text-sm font-semibold">/semana</span>}
               </p>
             </div>
-            {w.points.length >= 2 ? <Sparkline points={w.points} color={TONE_COLOR[tone]} /> : !embedded && <ChevronRight className="mt-1 size-5 shrink-0 text-muted" />}
+            {/* À direita, uma coisa só: pesar (reservado para o botão) ou o gráfico das pesagens */}
+            {askWeight ? <span className="w-16 shrink-0" /> : w.points.length >= 2 ? <Sparkline points={w.points} color={tone === 'neutral' ? 'var(--color-muted)' : TONE_COLOR[tone]} /> : !embedded && <ChevronRight className="size-5 shrink-0 text-muted" />}
           </div>
+          {phrase && <p className="mt-0.5 text-sm text-muted">{phrase}</p>}
 
-          {pct !== null && (
-            <div className="mt-3 flex items-center gap-2">
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-soft">
-                <div className="h-full rounded-full bg-gradient-to-r from-orchid to-primary" style={{ width: `${Math.max(pct, 2)}%` }} />
+          {activeGoal && !reached && (
+            <div className="mt-4">
+              <div className="h-1.5 overflow-hidden rounded-full bg-soft">
+                <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(Math.round(status!.progress * 100), 2)}%` }} />
               </div>
-              <span className="text-xs font-semibold text-muted">{pct}%</span>
+              <p className="mt-1.5 flex justify-between gap-3 text-xs text-muted">
+                <span className="font-semibold text-ink">{kg(w.current_kg ?? activeGoal.start_kg)} kg</span>
+                <span>meta {kg(activeGoal.target_kg)} kg · {dateBr(activeGoal.target_date)}</span>
+              </p>
             </div>
-          )}
-
-          {balance && (
-            <p className={`mt-3 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold ${TONE_BG[bTone]}`}>
-              <span className="min-w-0 flex-1">
-                Comendo ~{fmtKcal(Math.round(Math.abs(perDay) / 10) * 10)} kcal/dia {perDay >= 0 ? 'abaixo' : 'acima'} do que gasta
-                <span className="block text-xs font-medium opacity-80">média {balance.days === 1 ? 'de ontem' : `dos últimos ${balance.days} dias`}</span>
-              </span>
-              {bTone === 'good' && <span aria-label="na direção do seu objetivo">✓</span>}
-            </p>
           )}
         </Wrap>
 
-        {/* Ações: pesar (quando faltam pesagens) e escolher o objetivo */}
-        {(askWeight || askObjective) && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {askWeight && (
-              <Link to="/progresso?aba=peso&registrar=1" className="flex h-9 items-center gap-1.5 rounded-full bg-soft px-3 text-sm font-semibold text-link active:scale-95">
-                <Scale className="size-4" /> {w.current_kg === null ? 'Registrar peso' : 'Pesar agora'}
-              </Link>
-            )}
-            {askObjective && (
-              <button onClick={() => setObjOpen(true)} className="flex h-9 items-center rounded-full bg-soft px-3 text-sm font-semibold text-link active:scale-95">
-                Qual é o seu objetivo?
-              </button>
-            )}
-          </div>
+        {askWeight && (
+          <Link to="/progresso?aba=peso&registrar=1" className="absolute top-5 right-4 flex h-10 items-center rounded-full bg-soft px-4 text-sm font-semibold text-link active:scale-95">
+            Pesar
+          </Link>
+        )}
+        {askObjective && (
+          <button onClick={() => setObjOpen(true)} className="mt-3 text-sm font-semibold text-link">
+            Qual é o seu objetivo?
+          </button>
         )}
       </div>
       <ObjectiveSheet open={objOpen} onClose={() => setObjOpen(false)} />
     </>
   )
+}
+
+/** A meta em uma frase: vou chegar no prazo? */
+function goalPhrase(s: GoalStatus, g: WeightGoal) {
+  const by = dateBr(g.target_date)
+  switch (s.verdict) {
+    case 'on_track':
+      return `No ritmo para chegar à meta em ${by}`
+    case 'slow':
+      return `Nesse ritmo, você chega a ${kg(s.forecast_kg!)} kg em ${by}`
+    case 'too_fast':
+      return 'Mais rápido que o recomendado: pode pegar mais leve'
+    default:
+      return verdictLine(s, g).text
+  }
 }
 
 /** Toca e abre o Resumo (Progresso); dentro da tela de peso, só o conteúdo */
@@ -129,7 +127,7 @@ function Wrap({ embedded, children }: { embedded: boolean; children: ReactNode }
 
 /** Mini gráfico das pesagens das últimas semanas */
 function Sparkline({ points, color }: { points: { date: string; kg: number }[]; color: string }) {
-  const W = 84
+  const W = 72
   const H = 40
   const kgs = points.map((p) => p.kg)
   const min = Math.min(...kgs)

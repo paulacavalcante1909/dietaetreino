@@ -7,6 +7,7 @@ import { fmtKcal } from './Ring'
 import { Alert } from './ui'
 import { api, ApiError } from '../lib/api'
 import { baseLabel } from '../lib/nutrition'
+import { useVisibleArea } from '../lib/viewport'
 import type { FoodLite, OffProduct, RecipeSummary } from '../lib/types'
 import type { FoodTarget } from './FoodSheet'
 
@@ -18,8 +19,6 @@ interface Props {
   onPickFood: (t: FoodTarget) => void
   onPickRecipe?: (r: RecipeSummary) => void
   onScan: () => void
-  /** Entrou/saiu do modo de busca (campo no topo com Cancelar): a tela esconde o resto */
-  onSearchMode?: (on: boolean) => void
   /** Incrementar para encerrar a busca (ex.: o alimento foi para o prato) */
   resetKey?: number
   /** Incrementar, dentro de um toque, para começar a buscar */
@@ -54,7 +53,7 @@ interface Sections {
  * - Refeições completas: as usadas mais recentemente primeiro, com busca e o botão de criar.
  * Tocar num item abre a ficha (quantidade e medida).
  */
-export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, onSearchMode, resetKey = 0, focusKey = 0, onCreateFood, refreshKey = 0, mealId, mealName }: Props) {
+export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, resetKey = 0, focusKey = 0, onCreateFood, refreshKey = 0, mealId, mealName }: Props) {
   const [tab, setTab] = useState<Tab>('alimentos')
   const [query, setQuery] = useState('')
   const [sections, setSections] = useState<Sections | null>(null)
@@ -68,13 +67,16 @@ export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, onSe
   const input = useRef<HTMLInputElement>(null)
   const q = query.trim()
 
-  // Modo de busca: campo no topo com "Cancelar", só os resultados embaixo
+  // Modo de busca: tela própria, do tamanho exato da área visível (acima do teclado),
+  // com o campo e "Cancelar" no topo e só os resultados rolando embaixo
   const [focused, setFocused] = useState(false)
   const mode = focused || query.length > 0
   const blurTimer = useRef<number>(undefined)
+  const area = useVisibleArea()
+  const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    onSearchMode?.(mode)
-  }, [mode, onSearchMode])
+    list.current?.scrollTo(0, 0) // outra busca começa do primeiro resultado
+  }, [q])
   const endSearch = () => {
     window.clearTimeout(blurTimer.current)
     setQuery('')
@@ -175,7 +177,7 @@ export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, onSe
   const nothing = sections && !sections.recent.length && !favorites.length && !mine.length && !sections.common?.length
 
   return (
-    <div>
+    <div className={mode ? 'fixed inset-x-0 z-30 flex flex-col bg-bg before:absolute before:inset-x-0 before:bottom-full before:h-[70vh] before:bg-bg after:absolute after:inset-x-0 after:top-full after:h-[70vh] after:bg-bg' : ''} style={mode ? { top: area.top, height: area.height } : undefined}>
       {withRecipes && !mode && (
         <div className="mb-3 flex justify-center gap-8 border-b border-line px-1" role="tablist" aria-label="O que registrar">
           {/* Abas em texto com sublinhado: mais leves que pílulas (a busca é o destaque) */}
@@ -188,13 +190,13 @@ export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, onSe
         </div>
       )}
 
-      {/* Na busca, o campo fica preso no topo: sempre dá para ver o que está digitando e sair */}
+      {/* O mesmo campo nos dois modos (não perde o foco ao trocar) */}
       <form
         onSubmit={(e) => {
           e.preventDefault()
           input.current?.blur() // "Buscar" no teclado: fecha o teclado e mostra os resultados
         }}
-        className={`mb-4 flex items-center gap-2 ${mode ? 'sticky top-[env(safe-area-inset-top)] z-20 -mx-5 bg-bg px-5 py-2 before:absolute before:inset-x-0 before:bottom-full before:h-16 before:bg-bg' : ''}`}
+        className={`flex items-center gap-2 ${mode ? 'mx-auto w-full max-w-lg shrink-0 px-5 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3' : 'mb-4'}`}
       >
         <div className="relative min-w-0 flex-1">
           <input
@@ -251,7 +253,7 @@ export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, onSe
       {error && <Alert>{error}</Alert>}
 
       {/* Rolar os resultados fecha o teclado */}
-      <div onTouchMove={() => document.activeElement === input.current && input.current?.blur()}>
+      <div ref={list} className={mode ? 'mx-auto min-h-0 w-full max-w-lg flex-1 overflow-y-auto overscroll-contain px-5 pb-28' : ''} onTouchMove={() => document.activeElement === input.current && input.current?.blur()}>
       <AnimatePresence mode="wait">
         <motion.div key={tab} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
           {tab === 'refeicoes' ? (

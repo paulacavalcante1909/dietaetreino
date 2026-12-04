@@ -1,3 +1,4 @@
+import { useVisibleArea } from '../lib/viewport'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AlertTriangle, HelpCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -66,13 +67,14 @@ export function DialogHost() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending])
 
+  const area = useVisibleArea() // com o teclado aberto, centraliza no que sobrou da tela
   const Icon = pending?.danger ? AlertTriangle : HelpCircle
 
   return (
     <AnimatePresence>
       {pending && (
-        <motion.div className="fixed inset-0 z-[70] flex items-center justify-center px-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0 bg-scrim/50 backdrop-blur-[2px]" onClick={() => close(false)} />
+        <motion.div className="fixed inset-x-0 z-[70] flex items-center justify-center px-6" style={area.keyboard ? { top: area.top, height: area.height } : { top: 0, bottom: 0 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div className="fixed inset-0 bg-scrim/50 backdrop-blur-[2px]" onClick={() => close(false)} />
           <motion.div
             role="alertdialog"
             aria-modal="true"
@@ -82,9 +84,9 @@ export function DialogHost() {
             animate={{ scale: 1, y: 0, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-            className="relative w-full max-w-sm rounded-[var(--radius-card)] bg-surface p-6 text-center shadow-2xl"
+            className="relative max-h-full w-full max-w-sm overflow-y-auto rounded-[var(--radius-card)] bg-surface p-6 text-center shadow-2xl"
           >
-            <span className={`mx-auto flex size-14 items-center justify-center rounded-full ${pending.danger ? 'bg-coral/15 text-danger' : 'bg-orchid/15 text-link'}`}>
+            <span className={`mx-auto size-14 items-center ${area.keyboard ? 'hidden' : 'flex'} justify-center rounded-full ${pending.danger ? 'bg-coral/15 text-danger' : 'bg-orchid/15 text-link'}`}>
               <Icon className="size-7" />
             </span>
             <h2 id="dialog-title" className="mt-4 text-lg font-bold">{pending.title}</h2>
