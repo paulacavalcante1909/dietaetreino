@@ -110,4 +110,18 @@ class AuthControllerTest extends TestCase
         $this->actingAs($user)->deleteJson('/api/me/avatar')->assertOk()->assertJsonPath('user.avatar_url', null);
         $this->assertCount(0, Storage::disk('local')->allFiles());
     }
+
+    public function test_modules_are_chosen_with_their_dependencies(): void
+    {
+        $user = User::factory()->create();
+        $this->assertTrue($user->hasModule('groups')); // sem escolha: tudo ligado
+
+        $this->actingAs($user)->putJson('/api/me/preferences', ['modules' => ['groups', 'weight']])->assertOk()
+            ->assertJsonPath('user.modules', ['workouts', 'weight', 'groups']); // grupos precisam de treinos
+        $this->actingAs($user)->putJson('/api/me/preferences', ['modules' => ['fasting']])->assertOk()
+            ->assertJsonPath('user.modules', ['food', 'fasting']); // o jejum usa as refeições
+
+        $this->actingAs($user)->putJson('/api/me/preferences', ['modules' => []])->assertJsonValidationErrors('modules');
+        $this->actingAs($user)->putJson('/api/me/preferences', ['modules' => ['x']])->assertJsonValidationErrors('modules.0');
+    }
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Checkin;
 use App\Models\WorkoutSession;
 use App\Services\EnergyEstimator;
+use App\Services\TrendSummary;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\Validator;
 class DayController extends Controller
 {
     /** Tudo que o painel do dia precisa em uma chamada. */
-    public function show(Request $request, string $date, EnergyEstimator $energy): JsonResponse
+    public function show(Request $request, string $date, EnergyEstimator $energy, TrendSummary $trend): JsonResponse
     {
         Validator::make(['date' => $date], ['date' => ['date_format:Y-m-d']])->validate();
 
@@ -60,6 +61,8 @@ class DayController extends Controller
             'goal' => $goal,
             'burned' => $burned,
             'add_burned_to_goal' => (bool) $user->add_burned_to_goal,
+            // Objetivo (perder/manter/ganhar): decide se passar da meta ou o déficit é bom ou ruim
+            'objective' => $trend->objective($user),
             'kcal_target' => $goal ? $goal->kcal + ($user->add_burned_to_goal ? $burned : 0) : null,
             'totals' => [
                 'kcal' => $consumed,

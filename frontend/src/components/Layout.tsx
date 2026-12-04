@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, Droplet, Dumbbell, House, Plus, Scale, Settings, Users, Utensils, type LucideIcon } from 'lucide-react'
+import { ChartLine, Check, Droplet, Dumbbell, House, Plus, Scale, Settings, Users, Utensils, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { Sheet } from './Sheet'
@@ -8,15 +8,22 @@ import { useToast } from './Toast'
 import { api, ApiError } from '../lib/api'
 import { isoDate } from '../lib/date'
 import { mealForNow } from '../lib/meals'
+import { useModules, type Module } from '../lib/modules'
 import type { Meal } from '../lib/types'
 
-const tabs = [
-  { to: '/', label: 'Hoje', icon: House },
-  { to: '/treinos', label: 'Treinos', icon: Dumbbell },
-  null, // espaço do botão central "+"
-  { to: '/grupos', label: 'Grupos', icon: Users },
-  { to: '/ajustes', label: 'Ajustes', icon: Settings },
-]
+type Tab = { to: string; label: string; icon: LucideIcon }
+const HOME: Tab = { to: '/', label: 'Hoje', icon: House }
+const WORKOUTS: Tab = { to: '/treinos', label: 'Treinos', icon: Dumbbell }
+const GROUPS: Tab = { to: '/grupos', label: 'Grupos', icon: Users }
+const PROGRESS: Tab = { to: '/progresso', label: 'Progresso', icon: ChartLine }
+const SETTINGS: Tab = { to: '/ajustes', label: 'Ajustes', icon: Settings }
+
+/** Abas dos dois lados do "+", conforme os módulos. Progresso ocupa o lugar de quem está desligado. */
+function tabsFor(has: (m: Module) => boolean, onlyWeight: boolean): [Tab[], Tab[]] {
+  if (onlyWeight) return [[HOME], [SETTINGS]] // o Progresso já é a tela inicial
+  if (!has('workouts')) return [[HOME, PROGRESS], [SETTINGS]]
+  return [[HOME, WORKOUTS], [has('groups') ? GROUPS : PROGRESS, SETTINGS]]
+}
 
 /** Avisa as telas abertas que algo mudou (ex.: água adicionada pelo "+"). */
 export const notifyChanged = () => window.dispatchEvent(new Event('dt:changed'))
@@ -36,7 +43,16 @@ export function Layout() {
   const [quick, setQuick] = useState(false)
   const [train, setTrain] = useState(false)
 
+  const { has, onlyWeight } = useModules()
+  const [left, right] = tabsFor(has, onlyWeight)
+
   const navigate = useNavigate()
+  // Com uma ação só, o "+" vai direto nela
+  const plus = () => {
+    if (!has('food') && has('workouts') && !has('weight')) setTrain(true)
+    else if (onlyWeight) navigate('/?registrar=1')
+    else setQuick(true)
+  }
   useEffect(() => {
     const invite = localStorage.getItem('dt_invite')
     if (invite) navigate(`/g/${invite}`)
@@ -76,33 +92,19 @@ export function Layout() {
 
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/90 backdrop-blur-lg">
         <div className="relative mx-auto flex max-w-lg">
-          {tabs.map((tab, i) =>
-            tab ? (
-              <NavLink key={tab.to} to={tab.to} end={tab.to === '/'} className="relative flex flex-1 flex-col items-center gap-0.5 py-2.5 text-xs font-semibold">
-                {({ isActive }) => (
-                  <>
-                    {isActive && (
-                      <motion.span layoutId="tab-pill" className="absolute top-1.5 h-8 w-14 rounded-full bg-orchid/15" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
-                    )}
-                    <tab.icon className={`relative size-6 transition-colors ${isActive ? 'text-link' : 'text-muted'}`} strokeWidth={isActive ? 2.4 : 2} />
-                    <span className={isActive ? 'text-link' : 'text-muted'}>{tab.label}</span>
-                  </>
-                )}
-              </NavLink>
-            ) : (
-              <div key={i} className="flex flex-1 justify-center">
-                <motion.button
-                  onClick={() => setQuick(true)}
-                  aria-label="Registrar: treino, alimento, água ou peso"
-                  whileTap={{ scale: 0.9 }}
-                  animate={{ rotate: quick ? 45 : 0 }}
-                  className="-mt-6 flex size-14 items-center justify-center rounded-full bg-primary text-white shadow-lg ring-4 ring-bg"
-                >
-                  <Plus className="size-7" strokeWidth={2.75} />
-                </motion.button>
-              </div>
-            ),
-          )}
+          <TabGroup tabs={left} />
+          <div className="flex w-1/5 shrink-0 justify-center">
+            <motion.button
+              onClick={plus}
+              aria-label="Registrar"
+              whileTap={{ scale: 0.9 }}
+              animate={{ rotate: quick ? 45 : 0 }}
+              className="-mt-6 flex size-14 items-center justify-center rounded-full bg-primary text-white shadow-lg ring-4 ring-bg"
+            >
+              <Plus className="size-7" strokeWidth={2.75} />
+            </motion.button>
+          </div>
+          <TabGroup tabs={right} />
         </div>
       </nav>
 
@@ -112,15 +114,38 @@ export function Layout() {
   )
 }
 
+/** Abas de um lado do "+" (os lados têm a mesma largura: o botão fica sempre no centro) */
+function TabGroup({ tabs }: { tabs: Tab[] }) {
+  return (
+    <div className="flex min-w-0 flex-1">
+      {tabs.map((tab) => (
+        <NavLink key={tab.to} to={tab.to} end={tab.to === '/'} className="relative flex flex-1 flex-col items-center gap-0.5 py-2.5 text-xs font-semibold">
+          {({ isActive }) => (
+            <>
+              {isActive && (
+                <motion.span layoutId="tab-pill" className="absolute top-1.5 h-8 w-14 rounded-full bg-orchid/15" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
+              )}
+              <tab.icon className={`relative size-6 transition-colors ${isActive ? 'text-link' : 'text-muted'}`} strokeWidth={isActive ? 2.4 : 2} />
+              <span className={isActive ? 'text-link' : 'text-muted'}>{tab.label}</span>
+            </>
+          )}
+        </NavLink>
+      ))}
+    </div>
+  )
+}
+
 function QuickActions({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate()
   const toast = useToast()
   const [meals, setMeals] = useState<Meal[] | null>(null)
   const [busy, setBusy] = useState(false)
+  const { has } = useModules()
+  const food = has('food')
 
   useEffect(() => {
-    if (open && !meals) api<{ meals: Meal[] }>('/meals').then((r) => setMeals(r.meals)).catch(() => {})
-  }, [open, meals])
+    if (open && food && !meals) api<{ meals: Meal[] }>('/meals').then((r) => setMeals(r.meals)).catch(() => {})
+  }, [open, food, meals])
 
   const go = (to: string) => {
     onClose()
@@ -149,14 +174,14 @@ function QuickActions({ open, onClose }: { open: boolean; onClose: () => void })
   return (
     <Sheet open={open} onClose={onClose} title="Registrar">
       <div className="space-y-5">
-        {/* As três ações principais, iguais aos atalhos da tela inicial */}
-        <div className="grid grid-cols-3 gap-2">
-          <QuickTile icon={Dumbbell} label="Treinar" hint="Agora ou já feito" onClick={() => { onClose(); openTrain() }} />
-          <QuickTile icon={Utensils} label="Refeição" hint={suggested?.name ?? 'Registrar'} onClick={() => go(suggested ? `/adicionar?refeicao=${suggested.id}` : '/adicionar')} />
-          <QuickTile icon={Droplet} label="Água" hint="+250 ml" tone="water" disabled={busy} onClick={() => water(250)} />
+        {/* As ações principais dos módulos ligados */}
+        <div className="grid auto-cols-fr grid-flow-col gap-2 empty:hidden">
+          {has('workouts') && <QuickTile icon={Dumbbell} label="Treinar" hint="Agora ou já feito" onClick={() => { onClose(); openTrain() }} />}
+          {food && <QuickTile icon={Utensils} label="Refeição" hint={suggested?.name ?? 'Registrar'} onClick={() => go(suggested ? `/adicionar?refeicao=${suggested.id}` : '/adicionar')} />}
+          {food && <QuickTile icon={Droplet} label="Água" hint="+250 ml" tone="water" disabled={busy} onClick={() => water(250)} />}
         </div>
 
-        {meals && meals.filter((m) => m.active).length > 1 && (
+        {food && meals && meals.filter((m) => m.active).length > 1 && (
           <div>
             <p className="mb-2 text-sm font-semibold text-muted">Outra refeição</p>
             <div className="flex flex-wrap gap-2">
@@ -171,7 +196,7 @@ function QuickActions({ open, onClose }: { open: boolean; onClose: () => void })
           </div>
         )}
 
-        <div>
+        {food && <div>
           <p className="mb-2 text-sm font-semibold text-muted">Outra quantidade de água</p>
           <div className="grid grid-cols-3 gap-2">
             {[200, 300, 500].map((v) => (
@@ -180,12 +205,12 @@ function QuickActions({ open, onClose }: { open: boolean; onClose: () => void })
               </button>
             ))}
           </div>
-        </div>
+        </div>}
 
-        <button onClick={() => go('/progresso?aba=peso&registrar=1')} className="flex w-full items-center gap-3 rounded-2xl bg-soft px-4 py-3 text-left active:scale-[0.98]">
+        {has('weight') && <button onClick={() => go('/progresso?aba=peso&registrar=1')} className="flex w-full items-center gap-3 rounded-2xl bg-soft px-4 py-3 text-left active:scale-[0.98]">
           <Scale className="size-5 text-link" />
           <span className="flex-1 font-semibold">Registrar peso</span>
-        </button>
+        </button>}
       </div>
     </Sheet>
   )

@@ -7,10 +7,12 @@ use App\Models\User;
 use App\Models\Weight;
 use App\Services\EnergyEstimator;
 use App\Services\ImageStore;
+use App\Services\TrendSummary;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -138,7 +140,15 @@ class AuthController extends Controller
         $data = $request->validate([
             'add_burned_to_goal' => ['sometimes', 'boolean'],
             'weekly_workout_goal' => ['sometimes', 'integer', 'min:1', 'max:7'],
+            'objective' => ['sometimes', Rule::in([...TrendSummary::OBJECTIVES, TrendSummary::NONE])],
+            'modules' => ['sometimes', 'array', 'min:1'],
+            'modules.*' => [Rule::in(User::MODULES)],
+        ], [
+            'modules.min' => 'Escolha pelo menos uma parte do app.',
         ]);
+        if (isset($data['modules'])) {
+            $data['modules'] = User::normalizeModules($data['modules']);
+        }
         $request->user()->update($data);
 
         return response()->json(['user' => $request->user()->fresh()]);

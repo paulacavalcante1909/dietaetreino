@@ -13,8 +13,10 @@ use App\Http\Controllers\Api\MealController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\RecipeController;
+use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\StoryController;
+use App\Http\Controllers\Api\TrendController;
 use App\Http\Controllers\Api\WaterController;
 use App\Http\Controllers\Api\WeightController;
 use App\Http\Controllers\Api\WeightGoalController;
@@ -49,6 +51,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/me', [AuthController::class, 'updateProfile']);
     Route::put('/me/password', [AuthController::class, 'updatePassword']);
     Route::put('/me/preferences', [AuthController::class, 'updatePreferences']);
+    Route::get('/trend', [TrendController::class, 'show']);
+    Route::get('/review', [ReviewController::class, 'show']);
+    Route::post('/insights/{type}/dismiss', [ReviewController::class, 'dismiss']);
+    Route::post('/real-expenditure', [ReviewController::class, 'applyExpenditure']);
+    Route::put('/real-expenditure', [ReviewController::class, 'setExpenditure']);
     Route::put('/me/body', [AuthController::class, 'updateBody']);
     Route::get('/me/energy', [AuthController::class, 'energy']);
     Route::post('/me/avatar', [AuthController::class, 'updateAvatar'])->middleware('throttle:20,1');
@@ -67,6 +74,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/stats/week', [StatsController::class, 'week']);
     Route::get('/stats/workouts', [StatsController::class, 'workouts']);
     Route::get('/stats/loads', [StatsController::class, 'loads']);
+    Route::get('/stats/training', [StatsController::class, 'training']);
     Route::get('/stats/foods', [StatsController::class, 'foods']);
 
     // Refeições

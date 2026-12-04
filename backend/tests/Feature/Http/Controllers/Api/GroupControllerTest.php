@@ -228,4 +228,19 @@ class GroupControllerTest extends TestCase
 
         $this->actingAs($ana)->getJson("/api/workout-sessions/{$semFoto->id}/groups")->assertJsonPath('open_ids', [$dez['id']]);
     }
+
+    public function test_joining_a_group_turns_the_groups_module_on(): void
+    {
+        $this->travelTo('2026-11-25 10:00');
+        $g = $this->group(User::factory()->create());
+        $bia = User::factory()->create(['modules' => ['food']]);
+
+        $this->actingAs($bia)->postJson('/api/groups/join', ['code' => $g['code']])->assertOk();
+        $this->assertSame(['food', 'workouts', 'groups'], $bia->fresh()->modules);
+
+        // Conta antiga (tudo ligado) continua como está
+        $cris = User::factory()->create();
+        $this->actingAs($cris)->postJson('/api/groups/join', ['code' => $g['code']])->assertOk();
+        $this->assertNull($cris->fresh()->modules);
+    }
 }

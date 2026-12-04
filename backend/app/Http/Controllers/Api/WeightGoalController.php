@@ -46,6 +46,8 @@ class WeightGoalController extends Controller
         $goal = new WeightGoal(['start_kg' => round($current, 1), 'target_kg' => $target, 'start_date' => now()->toDateString(), 'target_date' => $date->toDateString()]);
         $goal->user_id = $request->user()->id;
         $goal->save();
+        // A meta de peso define o objetivo (perder ou ganhar)
+        $request->user()->update(['objective' => $goal->direction() < 0 ? 'lose' : 'gain']);
 
         return $this->show($request);
     }
@@ -65,20 +67,9 @@ class WeightGoalController extends Controller
     {
         $kcal = (int) $request->validate(['kcal' => ['required', 'integer', 'min:1000', 'max:6000']])['kcal'];
         $user = $request->user();
-        $old = $user->goalFor(now()->toDateString()) ?? throw ValidationException::withMessages(['kcal' => 'Defina suas metas diárias primeiro.']);
+        $previous = $user->changeDailyCalories($kcal) ?? throw ValidationException::withMessages(['kcal' => 'Defina suas metas diárias primeiro.']);
 
-        $rest = max(1, $old->kcal - $old->protein_g * 4);
-        $scale = max(0, $kcal - $old->protein_g * 4) / $rest;
-        $data = [
-            ...$old->only('kcal_mode', 'protein_g', 'sodium_mg', 'fiber_g', 'water_ml'),
-            'kcal' => $kcal,
-            'carbs_g' => round($old->carbs_g * $scale),
-            'fat_g' => round($old->fat_g * $scale),
-        ];
-        $previous = $old->only('kcal', 'kcal_mode', 'carbs_g', 'protein_g', 'fat_g', 'sodium_mg', 'fiber_g', 'water_ml');
-        $goal = $user->goals()->updateOrCreate(['valid_from' => now()->toDateString()], $data);
-
-        return response()->json(['goal' => $goal->fresh(), 'previous' => $previous]);
+        return response()->json(['goal' => $user->goalFor(now()->toDateString()), 'previous' => $previous]);
     }
 
     /** @return array{0: float, 1: float, 2: CarbonImmutable} */

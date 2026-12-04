@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\URL;
  * Decide quais lembretes vencem agora para uma pessoa.
  * Cada lembrete só sai se ainda fizer sentido (ex.: almoço já registrado = sem aviso).
  * Um lembrete vence numa janela de 5 min a partir do horário (o agendador roda a cada minuto);
- * a chave única evita repetir.
+ * a chave única evita repetir. Módulo desligado = sem os lembretes dele (as preferências ficam guardadas).
  */
 class ReminderPlanner
 {
@@ -23,9 +23,9 @@ class ReminderPlanner
     private const WINDOW = 5;
 
     /** Ordem de importância quando o limite do dia aperta */
-    private const PRIORITY = ['fast_done' => 1, 'window_closing' => 2, 'workout' => 1, 'streak' => 1, 'week_risk' => 1, 'meal' => 2, 'missed_meal' => 3, 'weigh_in' => 4, 'water' => 5, 'night_summary' => 6];
+    private const PRIORITY = ['fast_done' => 1, 'window_closing' => 2, 'workout' => 1, 'streak' => 1, 'week_risk' => 1, 'meal' => 2, 'missed_meal' => 3, 'weigh_in' => 4, 'weekly_summary' => 4, 'water' => 5, 'night_summary' => 6];
 
-    public function __construct(private TrainingLog $log, private FastingTracker $fasting) {}
+    public function __construct(private TrainingLog $log, private FastingTracker $fasting, private WeekReview $review) {}
 
     /**
      * @return list<array{type: string, key: string, title: string, body: string, url: string, actions?: list<array{action: string, title: string, url: string}>}>
@@ -42,9 +42,11 @@ class ReminderPlanner
 
         $at = fn (int $target): bool => $target >= 0 && $minute >= $target && $minute < $target + self::WINDOW;
         $out = [];
+        $food = $user->hasModule('food');
+        $workouts = $user->hasModule('workouts');
 
         // Refeições: antes do horário (se ainda não registrada) e 1 h depois (se esquecida)
-        if ($s->meals || $s->missed_meal) {
+        if ($food && ($s->meals || $s->missed_meal)) {
             $logged = DiaryEntry::where('user_id', $user->id)->whereDate('date', $today)->pluck('meal_id')->unique()->flip();
             foreach ($user->meals()->where('active', true)->whereNotNull('time')->get() as $meal) {
                 if (isset($logged[$meal->id])) {
@@ -61,7 +63,7 @@ class ReminderPlanner
         }
 
         // Água: só se estiver atrás do esperado para o horário (07h → 21h)
-        if ($s->water) {
+        if ($food && $s->water) {
             foreach ($s->water_times ?? [] as $time) {
                 $target = $this->minutes($time);
                 if (! $at($target)) {
@@ -86,11 +88,11 @@ class ReminderPlanner
         };
 
         // Treino: um horário fixo, todos os dias, se ainda não treinou
-        if ($s->workout && $s->workout_time && $at($this->minutes($s->workout_time) - $s->workout_lead) && ! $trained()) {
+        if ($workouts && $s->workout && $s->workout_time && $at($this->minutes($s->workout_time) - $s->workout_lead) && ! $trained()) {
             $out[] = $this->make('workout', "workout:{$today}", "Treino em {$s->workout_lead} min 💪", 'Bora? Toque para começar.', '/treinos?treinar=1');
         }
 
-        if ($s->workout_risk) {
+        if ($workouts && $s->workout_risk) {
             // Sábado de manhã: meta da semana ainda alcançável, mas faltando treinos
             if ($local->dayOfWeek === CarbonImmutable::SATURDAY && $at(9 * 60)) {
                 $weekStart = $local->startOfWeek()->toDateString();
@@ -110,13 +112,22 @@ class ReminderPlanner
         }
 
         // Pesagem semanal
-        if ($s->weigh_in && $local->dayOfWeek === $s->weigh_day && $at($this->minutes($s->weigh_time))
+        if ($user->hasModule('weight') && $s->weigh_in && $local->dayOfWeek === $s->weigh_day && $at($this->minutes($s->weigh_time))
             && ! Weight::where('user_id', $user->id)->whereDate('date', $today)->exists()) {
             $out[] = $this->make('weigh_in', "weigh:{$today}", 'Hora da pesagem da semana ⚖️', 'Em jejum, depois do banheiro: o gráfico agradece.', '/progresso?aba=peso&registrar=1');
         }
 
+        // Resumo da semana que terminou (domingo, 10h), se houver o que contar
+        if ($s->weekly_summary && $local->dayOfWeek === CarbonImmutable::SUNDAY && $at(10 * 60)) {
+            $day = CarbonImmutable::parse($today);
+            $line = $this->review->line($this->review->for($user, $day->subWeek(), $day));
+            if ($line) {
+                $out[] = $this->make('weekly_summary', "weekly:{$today}", 'Sua semana em números 📊', $line, '/progresso?aba=resumo&semana='.$day->subWeek()->toDateString());
+            }
+        }
+
         // Resumo da noite (21h), só se houve registro no dia
-        if ($s->night_summary && $at(21 * 60)) {
+        if ($food && $s->night_summary && $at(21 * 60)) {
             $sum = DiaryEntry::where('user_id', $user->id)->whereDate('date', $today)->selectRaw('SUM(kcal) as kcal, SUM(protein) as protein, COUNT(*) as n')->first();
             if ($sum && $sum->n > 0) {
                 $goal = $user->goalFor($today);
@@ -127,7 +138,7 @@ class ReminderPlanner
         }
 
         // Jejum: meta concluída e janela fechando em 30 min (só para quem ativou)
-        if ($s->fast_done || $s->window_closing) {
+        if ($user->hasModule('fasting') && ($s->fast_done || $s->window_closing)) {
             $fs = FastingSetting::where('user_id', $user->id)->where('enabled', true)->first();
             if ($fs) {
                 $st = $this->fasting->status($user, $fs, $now);

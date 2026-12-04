@@ -10,11 +10,13 @@ interface RingProps {
   color: string
   /** cor do fundo do anel */
   track?: string
+  /** cor ao passar de 100% (padrão: alerta; para quem quer ganhar peso, passar da meta não é ruim) */
+  overColor?: string
   children?: ReactNode
 }
 
 /** Anel de progresso animado. Passa de 100% → cor de alerta. */
-export function Ring({ value, max, size = 180, stroke = 14, color, track = 'var(--color-soft)', children }: RingProps) {
+export function Ring({ value, max, size = 180, stroke = 14, color, track = 'var(--color-soft)', overColor = 'var(--color-coral)', children }: RingProps) {
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
   const pct = max > 0 ? Math.min(value / max, 1) : 0
@@ -29,7 +31,7 @@ export function Ring({ value, max, size = 180, stroke = 14, color, track = 'var(
           cy={size / 2}
           r={r}
           fill="none"
-          stroke={over ? 'var(--color-coral)' : color}
+          stroke={over ? overColor : color}
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={c}

@@ -123,4 +123,21 @@ class ReminderPlannerTest extends TestCase
         $this->assertContains('streak', $this->types($due));
         $this->assertSame('Mantenha 2 dias seguidos 🔥', $due[array_search('streak', $this->types($due))]['title']);
     }
+
+    public function test_turned_off_modules_send_no_reminders(): void
+    {
+        $user = User::factory()->create(['modules' => ['weight']]);
+        $this->lunch($user)->update(['time' => '12:00']);
+        $workout = ['workout' => true, 'workout_time' => '18:30', 'workout_lead' => 0];
+        $weigh = ['weigh_in' => true, 'weigh_day' => 3, 'weigh_time' => '08:00'];
+
+        $this->assertSame([], $this->types($this->due($user, '2026-11-25 11:50')));
+        $this->assertSame([], $this->types($this->due($user, '2026-11-25 18:30', $workout)));
+        $this->assertContains('weigh_in', $this->types($this->due($user, '2026-11-25 08:00', $weigh))); // quarta
+
+        $user->update(['modules' => ['food', 'workouts']]);
+        $this->assertContains('meal', $this->types($this->due($user, '2026-11-25 11:50')));
+        $this->assertContains('workout', $this->types($this->due($user, '2026-11-25 18:30', $workout)));
+        $this->assertNotContains('weigh_in', $this->types($this->due($user, '2026-11-25 08:00', $weigh)));
+    }
 }

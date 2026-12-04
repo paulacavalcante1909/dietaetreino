@@ -46,7 +46,7 @@ export function ObjectivePicker({ energy, selected, onApply }: { energy: Availab
 }
 
 /** "Sugerir minhas metas": pede os dados do corpo se faltarem e depois o objetivo. */
-export function SuggestGoalsSheet({ open, onClose, onApply }: { open: boolean; onClose: () => void; onApply: (goal: Partial<Goal>) => void }) {
+export function SuggestGoalsSheet({ open, onClose, onApply }: { open: boolean; onClose: () => void; onApply: (goal: Partial<Goal>, objective: Objective) => void }) {
   const [energy, setEnergy] = useState<Energy | null>(null)
 
   useEffect(() => {
@@ -67,8 +67,8 @@ export function SuggestGoalsSheet({ open, onClose, onApply }: { open: boolean; o
       {energy?.available && (
         <ObjectivePicker
           energy={energy}
-          onApply={(g) => {
-            onApply(g)
+          onApply={(g, o) => {
+            onApply(g, o)
             onClose()
           }}
         />

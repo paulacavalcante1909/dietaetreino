@@ -62,10 +62,24 @@ class WeightGoalCoach
     }
 
     /**
+     * Ritmo real (kg/semana) e peso de hoje pela reta das pesagens das últimas 3 semanas.
+     *
+     * @return array{rate: float, current: float, n: int, span: float, error: float}|null
+     */
+    public function pace(User $user, ?CarbonImmutable $today = null): ?array
+    {
+        $today ??= CarbonImmutable::today();
+
+        return $this->fit($this->trend($user)->where('date', '<=', $today->toDateString()), $today);
+    }
+
+    /**
      * Reta (regressão linear) nas pesagens das últimas 3 semanas: ritmo (kg/semana) e valor de hoje.
      * Nulo com menos de 2 pesagens ou espalhadas por menos de 1 semana.
      *
-     * @return array{rate: float, current: float}|null
+     * `n`/`span`: pesagens e dias cobertos; `error`: incerteza do ritmo (erro padrão, kg/semana).
+     *
+     * @return array{rate: float, current: float, n: int, span: float, error: float}|null
      */
     private function fit(Collection $series, CarbonImmutable $today): ?array
     {
@@ -85,7 +99,13 @@ class WeightGoalCoach
         }
         $slope = $sxx > 0 ? $sxy / $sxx : 0;
 
-        return ['rate' => $slope * 7, 'current' => $my - $slope * $mx];
+        $sse = 0.0;
+        foreach ($xs as $i => $x) {
+            $sse += ($ys[$i] - $my - $slope * ($x - $mx)) ** 2;
+        }
+        $error = $n > 2 && $sxx > 0 ? sqrt($sse / ($n - 2) / $sxx) * 7 : 0.0;
+
+        return ['rate' => $slope * 7, 'current' => $my - $slope * $mx, 'n' => $n, 'span' => max($xs) - min($xs), 'error' => $error];
     }
 
     /**

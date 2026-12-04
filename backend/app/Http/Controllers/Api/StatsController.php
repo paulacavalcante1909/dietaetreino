@@ -7,9 +7,13 @@ use App\Models\Checkin;
 use App\Models\DiaryEntry;
 use App\Models\WorkoutSession;
 use App\Services\EnergyEstimator;
+use App\Services\TrainingLog;
+use App\Services\TrendSummary;
+use App\Services\WeekReview;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 class StatsController extends Controller
 {
@@ -38,7 +42,7 @@ class StatsController extends Controller
     }
 
     /** Resumo de alimentação de uma semana (seg–dom) contra a meta de cada dia. */
-    public function week(Request $request, EnergyEstimator $energy): JsonResponse
+    public function week(Request $request, EnergyEstimator $energy, TrendSummary $trend): JsonResponse
     {
         $start = CarbonImmutable::parse($request->validate(['start' => ['nullable', 'date_format:Y-m-d']])['start'] ?? 'today')->startOfWeek();
         $user = $request->user();
@@ -87,7 +91,7 @@ class StatsController extends Controller
         }
         unset($day);
 
-        return response()->json(['start' => $start->toDateString(), 'days' => $days, 'energy' => $energyInfo ?? $energy->forDate($user, now()->toDateString())]);
+        return response()->json(['start' => $start->toDateString(), 'days' => $days, 'energy' => $energyInfo ?? $energy->forDate($user, now()->toDateString()), 'objective' => $trend->objective($user)]);
     }
 
     /** Treinos por semana (últimas N semanas): dias treinados, minutos e kcal. */
@@ -159,6 +163,80 @@ class StatsController extends Controller
             'weeks' => $out,
             'weekly_goal' => (int) $request->user()->weekly_workout_goal,
         ]);
+    }
+
+    /**
+     * Tela inicial de quem usa Treinos sem Alimentação: dias da semana, sequência, minutos contra a semana
+     * passada, últimos treinos e recordes de carga dos últimos 30 dias.
+     */
+    public function training(Request $request, TrainingLog $log): JsonResponse
+    {
+        $user = $request->user();
+        $today = CarbonImmutable::today();
+        $start = WeekReview::weekStart($today);
+        $dates = $log->dates($user->id);
+        $set = $dates->flip();
+
+        $streak = 0;
+        $day = isset($set[$today->toDateString()]) ? $today : $today->subDay();
+        while (isset($set[$day->toDateString()])) {
+            $streak++;
+            $day = $day->subDay();
+        }
+
+        // Semana passada só até o mesmo dia: comparação justa no meio da semana
+        $minutes = fn (CarbonImmutable $from, CarbonImmutable $to): int => (int) round(WorkoutSession::where('user_id', $user->id)
+            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])->sum('duration_seconds') / 60);
+
+        $sessions = WorkoutSession::where('user_id', $user->id)->with('checkin')->orderByDesc('date')->orderByDesc('finished_at')->limit(300)->get();
+
+        return response()->json([
+            'week_start' => $start->toDateString(),
+            'trained' => $dates->filter(fn ($d) => $d >= $start->toDateString())->values(),
+            'weekly_goal' => (int) ($user->weekly_workout_goal ?? 3),
+            'streak' => $streak,
+            'total' => $log->count($user->id),
+            'minutes' => $minutes($start, $today),
+            'minutes_before' => $minutes($start->subWeek(), $today->subWeek()),
+            'recent' => $sessions->take(3)->map(fn (WorkoutSession $s) => [
+                'id' => $s->id,
+                'name' => $s->workout_name,
+                'date' => $s->date->toDateString(),
+                'duration_seconds' => $s->duration_seconds,
+                'kcal' => (int) round((float) $s->kcal_burned),
+                'photo_url' => $s->checkin?->photo_url,
+            ])->values(),
+            'records' => $this->records($sessions, $today->subDays(30)->toDateString()),
+        ]);
+    }
+
+    /**
+     * Exercícios cuja maior carga foi batida desde $since (com o valor anterior).
+     *
+     * @param  Collection<int, WorkoutSession>  $sessions
+     * @return list<array{name: string, kg: float, before: float, date: string}>
+     */
+    private function records(Collection $sessions, string $since): array
+    {
+        $best = [];
+        $records = [];
+        foreach ($sessions->reverse() as $s) {
+            $date = $s->date->toDateString();
+            foreach ($s->exercises as $e) {
+                $kg = max([0, ...array_map('floatval', array_filter($e['loads'] ?? [], fn ($v) => $v !== null))]);
+                if ($kg <= 0) {
+                    continue;
+                }
+                $before = $best[$e['name']] ?? null;
+                if ($before !== null && $kg > $before && $date >= $since) {
+                    // Vários avanços no período: conta desde o valor de antes do primeiro
+                    $records[$e['name']] = ['name' => $e['name'], 'kg' => $kg, 'before' => $records[$e['name']]['before'] ?? $before, 'date' => $date];
+                }
+                $best[$e['name']] = max($before ?? 0, $kg);
+            }
+        }
+
+        return collect($records)->sortByDesc('date')->take(3)->values()->all();
     }
 
     /**

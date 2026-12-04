@@ -5,6 +5,8 @@ import { useToast } from '../components/Toast'
 import { Button, Logo, Spinner } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { modulesOf } from '../lib/modules'
+import type { User } from '../lib/types'
 import { PENDING_INVITE, periodLabel, scoringLabel } from '../lib/groups'
 
 interface Preview {
@@ -25,7 +27,7 @@ interface Preview {
 /** Convite /g/CODIGO: mostra o grupo e "Participar". Sem login: guarda o convite e volta depois do cadastro. */
 export function InvitePage() {
   const { code = '' } = useParams()
-  const { user, loading } = useAuth()
+  const { user, loading, setUser } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
   const [group, setGroup] = useState<Preview | null>(null)
@@ -65,6 +67,8 @@ export function InvitePage() {
     setJoining(true)
     try {
       await api('/groups/join', { method: 'POST', body: { code: group.code } })
+      // Quem não usava Grupos passa a ver a aba (o servidor liga o módulo)
+      if (!modulesOf(user).includes('groups')) await api<{ user: User }>('/me').then((r) => setUser(r.user)).catch(() => {})
       toast({ text: `Você entrou em ${group.name} ${group.emoji}` })
       navigate(`/grupos/${group.id}`, { replace: true })
     } catch (e) {

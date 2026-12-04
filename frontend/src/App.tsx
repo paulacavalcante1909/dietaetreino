@@ -27,6 +27,7 @@ import { CardioTimerPage } from './pages/CardioTimerPage'
 import { RemindersPage } from './pages/RemindersPage'
 import { TemplatesPage } from './pages/TemplatesPage'
 import { FastingPage } from './pages/FastingPage'
+import { modulesOf } from './lib/modules'
 import { GroupsPage } from './pages/GroupsPage'
 import { GroupPage } from './pages/GroupPage'
 import { InvitePage } from './pages/InvitePage'
@@ -37,7 +38,8 @@ function Private({ children, needsGoal = true }: { children: ReactNode; needsGoa
   const { user, goal, loading } = useAuth()
   if (loading) return <Spinner />
   if (!user) return <Navigate to="/entrar" replace />
-  if (needsGoal && !goal) return <Navigate to="/metas/inicio" replace />
+  // Meta diária só é exigida de quem usa Alimentação
+  if (needsGoal && !goal && modulesOf(user).includes('food')) return <Navigate to="/metas/inicio" replace />
   return children
 }
 

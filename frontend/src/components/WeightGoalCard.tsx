@@ -1,5 +1,6 @@
 import { CalendarClock, Flame, Pencil, Target, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useModules } from '../lib/modules'
 import { api, ApiError } from '../lib/api'
 import { dateBr, kg, signedKg, verdictLine, type GoalPlan, type WeightGoalData } from '../lib/weightGoal'
 import { ask } from './Dialog'
@@ -11,6 +12,7 @@ import { Alert, Button, Card, Field } from './ui'
 /** Progresso → Peso: definir a meta (com simulação ao vivo) e acompanhar "devo continuar assim?". */
 export function WeightGoalCard({ data, onChanged }: { data: WeightGoalData; onChanged: () => void }) {
   const toast = useToast()
+  const { has } = useModules()
   const [editing, setEditing] = useState(false)
   const { goal, status } = data
 
@@ -91,9 +93,9 @@ export function WeightGoalCard({ data, onChanged }: { data: WeightGoalData; onCh
           <p className="mt-2 text-sm">Pode comer <strong>~{Math.abs(status.kcal_day)} kcal {status.kcal_day > 0 ? 'a mais' : 'a menos'} por dia</strong> e ainda chegar na meta.</p>
         )}
         {status.verdict === 'few_data' && (
-          <p className="mt-2 text-xs text-muted">Esta semana: {status.weigh_ins} {status.weigh_ins === 1 ? 'pesagem' : 'pesagens'} em 2 semanas · refeições registradas em {status.logged_days} de 7 dias.</p>
+          <p className="mt-2 text-xs text-muted">Esta semana: {status.weigh_ins} {status.weigh_ins === 1 ? 'pesagem' : 'pesagens'} em 2 semanas{has('food') ? ` · refeições registradas em ${status.logged_days} de 7 dias` : ''}.</p>
         )}
-        {status.suggested_kcal && (
+        {status.suggested_kcal && has('food') && (
           <Button variant="ghost" className="mt-3" onClick={applyKcal}>Ajustar minha meta de calorias para {status.suggested_kcal} kcal</Button>
         )}
       </div>

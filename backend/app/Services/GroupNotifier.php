@@ -14,6 +14,9 @@ class GroupNotifier
     /** @param 'group_activity'|'group_overtaken'|'group_posts' $setting */
     public function notify(User $to, string $setting, string $title, string $body, string $url, string $tag): void
     {
+        if (! $to->hasModule('groups')) {
+            return;
+        }
         $s = NotificationSetting::for($to);
         if (! $s->{$setting} || $this->planner->isQuiet($s, CarbonImmutable::now())) {
             return;

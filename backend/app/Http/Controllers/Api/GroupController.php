@@ -471,6 +471,7 @@ class GroupController extends Controller
         $m->group_id = $group->id;
         $m->user_id = $user->id;
         $m->save();
+        $user->enableModule('groups'); // quem entra por convite passa a ver a aba Grupos
     }
 
     private function member(Request $request, Group $group): GroupMember

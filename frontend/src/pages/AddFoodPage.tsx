@@ -19,6 +19,7 @@ import { isoDate } from '../lib/date'
 import { mealForNow } from '../lib/meals'
 import { entryBody, foodPlateItem, plateKcal, plateName, plateQtyLabel, type PlateItem } from '../lib/plate'
 import type { DayData, Entry, FoodDetail, Meal, RecipeDetail, RecipeSummary } from '../lib/types'
+import { useModules } from '../lib/modules'
 import { duration, type FastingData } from '../lib/fasting'
 import { useBottomInset } from '../lib/viewport'
 
@@ -43,6 +44,7 @@ function repeatedPlate(items: PlateItem[]) {
 export function AddFoodPage() {
   const navigate = useNavigate()
   const toast = useToast()
+  const { has } = useModules()
   const [params] = useSearchParams()
   const date = params.get('data') ?? isoDate()
   // Sem refeição válida no link: usa a do horário (dá para trocar na fileira)
@@ -166,7 +168,7 @@ export function AddFoodPage() {
   const registerPlate = async () => {
     const items = plate
     // Em jejum e antes da meta: aviso leve (não bloqueia)
-    if (date === isoDate()) {
+    if (date === isoDate() && has('fasting')) {
       const f = await api<FastingData>('/fasting').catch(() => null)
       const st = f?.status
       if (st?.state === 'fasting' && st.elapsed_minutes < st.target_hours * 60) {

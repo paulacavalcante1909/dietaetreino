@@ -1,6 +1,7 @@
 import { Camera, Check, Users } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
+import { useModules } from '../lib/modules'
 import { compressImage } from '../lib/image'
 import type { GroupSummary } from '../lib/groups'
 import { useToast } from './Toast'
@@ -15,12 +16,14 @@ type ShareResult = { results: { group_id: number; ok: boolean; reason?: string }
  */
 export function useGroupPost(sessionId?: number | null, enabled = true, refresh?: unknown) {
   const toast = useToast()
+  const { has } = useModules()
+  const active = enabled && has('groups') // módulo desligado: nada é postado
   const [groups, setGroups] = useState<GroupSummary[]>([])
   const [posted, setPosted] = useState<GroupSummary[]>([])
   const [selected, setSelected] = useState<Set<number>>(new Set())
 
   useEffect(() => {
-    if (!enabled) return
+    if (!active) return
     let alive = true
     Promise.all([
       api<{ groups: GroupSummary[] }>('/groups'),
@@ -37,7 +40,7 @@ export function useGroupPost(sessionId?: number | null, enabled = true, refresh?
     return () => {
       alive = false
     }
-  }, [sessionId, enabled, refresh])
+  }, [sessionId, active, refresh])
 
   const toggle = (id: number) =>
     setSelected((s) => {

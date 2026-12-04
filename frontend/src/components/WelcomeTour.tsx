@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { useModules, type Module } from '../lib/modules'
 import type { Meal, User } from '../lib/types'
 import { fmtKcal } from './Ring'
 import { Sheet } from './Sheet'
@@ -19,6 +20,7 @@ const seenKey = (userId: number) => `dt_welcome:${userId}`
 export function WelcomeTour() {
   const { user, goal, setUser } = useAuth()
   const navigate = useNavigate()
+  const { has } = useModules()
   const isNew = user ? Date.now() - new Date(user.created_at).getTime() < 14 * 86_400_000 : false
   const [open, setOpen] = useState(() => !!user && isNew && !localStorage.getItem(seenKey(user.id)))
   const [step, setStep] = useState(0)
@@ -26,10 +28,11 @@ export function WelcomeTour() {
   const [weekly, setWeekly] = useState(user?.weekly_workout_goal ?? 3)
 
   useEffect(() => {
-    if (open) api<{ meals: Meal[] }>('/meals').then((r) => setMeals(r.meals.filter((m) => m.active))).catch(() => setMeals([]))
+    if (open && has('food')) api<{ meals: Meal[] }>('/meals').then((r) => setMeals(r.meals.filter((m) => m.active))).catch(() => setMeals([]))
   }, [open])
 
-  if (!user) return null
+  // Sem passos para mostrar (ex.: só Peso), não há o que apresentar
+  if (!user || (!has('food') && !has('workouts'))) return null
 
   const close = () => {
     localStorage.setItem(seenKey(user.id), '1')
@@ -44,13 +47,14 @@ export function WelcomeTour() {
     navigate(path)
   }
 
-  const steps: { icon: ReactNode; title: string; body: ReactNode; action?: { label: string; run: () => void } }[] = [
+  const allSteps: { module?: Module; icon: ReactNode; title: string; body: ReactNode; action?: { label: string; run: () => void } }[] = [
     {
       icon: <Sparkles className="size-7" />,
       title: `Que bom ter você aqui, ${user.name.split(' ')[0]}!`,
-      body: <p>Em 3 passos rápidos, veja como o app ficou montado para você. Tudo pode ser mudado depois em <strong>Ajustes</strong>.</p>,
+      body: <p>Veja rapidinho como o app ficou montado para você. Tudo pode ser mudado depois em <strong>Ajustes</strong>.</p>,
     },
     {
+      module: 'food',
       icon: <Clock className="size-7" />,
       title: 'Suas refeições do dia',
       body: (
@@ -70,6 +74,7 @@ export function WelcomeTour() {
       action: { label: 'Ajustar refeições', run: () => goTo('/refeicoes') },
     },
     {
+      module: 'workouts',
       icon: <Dumbbell className="size-7" />,
       title: 'Treinos por semana',
       body: (
@@ -88,6 +93,7 @@ export function WelcomeTour() {
       ),
     },
     {
+      module: 'food',
       icon: <Target className="size-7" />,
       title: 'Suas metas do dia',
       body: (
@@ -105,6 +111,7 @@ export function WelcomeTour() {
       action: { label: 'Ajustar metas', run: () => goTo('/metas') },
     },
   ]
+  const steps = allSteps.filter((x) => !x.module || has(x.module))
 
   const s = steps[step]
   const last = step === steps.length - 1

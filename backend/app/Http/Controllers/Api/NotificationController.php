@@ -45,6 +45,7 @@ class NotificationController extends Controller
             'weigh_day' => ['sometimes', 'integer', 'between:0,6'],
             'weigh_time' => ['sometimes', 'string', self::HM],
             'night_summary' => ['sometimes', 'boolean'],
+            'weekly_summary' => ['sometimes', 'boolean'],
             'quiet_start' => ['sometimes', 'string', self::HM],
             'quiet_end' => ['sometimes', 'string', self::HM],
             'daily_limit' => ['sometimes', 'integer', 'between:1,12'],

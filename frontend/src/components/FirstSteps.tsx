@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { useModules, type Module } from '../lib/modules'
 import type { DayData, WeightSummary } from '../lib/types'
 import { openTrain } from './Layout'
 import { Card } from './ui'
@@ -17,6 +18,7 @@ type Step = 'meal' | 'training' | 'weight'
 export function FirstSteps({ day }: { day: DayData }) {
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { has } = useModules()
   const [state, setState] = useState<{ done: Step[]; hidden?: boolean }>(() => JSON.parse(localStorage.getItem(KEY) ?? '{"done":[]}'))
   const [hasWeight, setHasWeight] = useState(false)
 
@@ -41,26 +43,28 @@ export function FirstSteps({ day }: { day: DayData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done.size])
 
-  if (!isNew || state.hidden || done.size === 3) return null
-
   const hide = () => {
     const next = { ...state, hidden: true }
     localStorage.setItem(KEY, JSON.stringify(next))
     setState(next)
   }
 
-  const steps: { key: Step; label: string; icon: typeof Utensils; run: () => void }[] = [
-    { key: 'meal', label: 'Registre uma refeição', icon: Utensils, run: () => navigate('/adicionar') },
-    { key: 'training', label: 'Registre um treino', icon: Dumbbell, run: openTrain },
-    { key: 'weight', label: 'Registre seu peso', icon: Scale, run: () => navigate('/progresso?aba=peso&registrar=1') },
-  ]
+  // Só os passos dos módulos ligados
+  const steps = ([
+    { key: 'meal', module: 'food', label: 'Registre uma refeição', icon: Utensils, run: () => navigate('/adicionar') },
+    { key: 'training', module: 'workouts', label: 'Registre um treino', icon: Dumbbell, run: openTrain },
+    { key: 'weight', module: 'weight', label: 'Registre seu peso', icon: Scale, run: () => navigate('/progresso?aba=peso&registrar=1') },
+  ] as { key: Step; module: Module; label: string; icon: typeof Utensils; run: () => void }[]).filter((x) => has(x.module))
+  const doneCount = steps.filter((x) => done.has(x.key)).length
+
+  if (!isNew || state.hidden || steps.length < 2 || doneCount === steps.length) return null
 
   return (
     <Card className="!p-4">
       <div className="mb-3 flex items-center justify-between">
         <div>
           <p className="font-bold">Comece por aqui</p>
-          <p className="text-xs text-muted">{done.size} de 3 feitos</p>
+          <p className="text-xs text-muted">{doneCount} de {steps.length} {steps.length === 1 ? 'feito' : 'feitos'}</p>
         </div>
         <button onClick={hide} aria-label="Fechar o guia de primeiros passos" className="flex size-9 items-center justify-center rounded-full text-muted active:bg-soft">
           <X className="size-5" />

@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useToast } from '../components/Toast'
 import { Alert, BackButton, Button, Card, Spinner } from '../components/ui'
 import { api, ApiError } from '../lib/api'
+import { useModules } from '../lib/modules'
 import { disablePush, enablePush, pushState, type PushState } from '../lib/push'
 
 interface Settings {
@@ -21,6 +22,7 @@ interface Settings {
   weigh_day: number
   weigh_time: string
   night_summary: boolean
+  weekly_summary: boolean
   fast_done: boolean
   window_closing: boolean
   group_activity: boolean
@@ -38,6 +40,7 @@ const WEEKDAY_NAMES = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sext
 export function RemindersPage() {
   const navigate = useNavigate()
   const toast = useToast()
+  const { has } = useModules()
   const [s, setS] = useState<Settings | null>(null)
   const [publicKey, setPublicKey] = useState<string | null>(null)
   const [available, setAvailable] = useState(true)
@@ -134,7 +137,7 @@ export function RemindersPage() {
       </Card>
 
       <div className={`space-y-5 transition-opacity ${on ? '' : 'pointer-events-none opacity-50'}`} aria-disabled={!on}>
-        <Section icon={<UtensilsCrossed className="size-4" />} title="Refeições">
+        {has('food') && <Section icon={<UtensilsCrossed className="size-4" />} title="Refeições">
           <ToggleRow label="Antes de cada refeição" hint="Usa os horários de Refeições do dia" value={s.meals} onChange={(v) => set('meals', v)}>
             <SubRow label="Avisar">
               <Segmented options={[5, 10, 15, 30]} value={s.meals_lead} onChange={(v) => set('meals_lead', v)} format={(n) => `${n} min`} />
@@ -144,16 +147,16 @@ export function RemindersPage() {
             </Link>
           </ToggleRow>
           <ToggleRow label="Refeição esquecida" hint="1 h depois do horário, se nada foi registrado" value={s.missed_meal} onChange={(v) => set('missed_meal', v)} />
-        </Section>
+        </Section>}
 
-        <Section icon={<Droplet className="size-4" />} title="Água">
+        {has('food') && <Section icon={<Droplet className="size-4" />} title="Água">
           <ToggleRow label="Lembrar de beber água" hint="Só se estiver atrás da meta naquele horário" value={s.water} onChange={(v) => set('water', v)}>
             <p className="text-xs font-semibold text-muted">Confiro sua água nestes horários</p>
             <TimesEditor times={s.water_times} onChange={(v) => set('water_times', v)} />
           </ToggleRow>
-        </Section>
+        </Section>}
 
-        <Section icon={<Dumbbell className="size-4" />} title="Treino">
+        {has('workouts') && <Section icon={<Dumbbell className="size-4" />} title="Treino">
           <ToggleRow label="Hora do treino" hint="Todos os dias, se ainda não treinou" value={s.workout} onChange={(v) => set('workout', v)}>
             <SubRow label="Horário do treino">
               <TimeInput value={s.workout_time ?? '18:30'} onChange={(v) => set('workout_time', v)} label="Horário do treino" big />
@@ -163,10 +166,11 @@ export function RemindersPage() {
             </SubRow>
           </ToggleRow>
           <ToggleRow label="Treino em risco" hint="Sábado, se faltam treinos para a meta · 20h, se a sequência vai quebrar" value={s.workout_risk} onChange={(v) => set('workout_risk', v)} />
-        </Section>
+        </Section>}
 
-        <Section icon={<Scale className="size-4" />} title="Peso e resumo">
-          <ToggleRow label="Pesagem semanal" hint={`Toda ${WEEKDAY_NAMES[s.weigh_day]} às ${s.weigh_time}`} value={s.weigh_in} onChange={(v) => set('weigh_in', v)}>
+        <Section icon={<Scale className="size-4" />} title={has('weight') ? 'Peso e resumo' : 'Resumo'}>
+          <ToggleRow label="Resumo da semana" hint="Domingo às 10h: como foi a semana que passou" value={s.weekly_summary} onChange={(v) => set('weekly_summary', v)} />
+          {has('weight') && <ToggleRow label="Pesagem semanal" hint={`Toda ${WEEKDAY_NAMES[s.weigh_day]} às ${s.weigh_time}`} value={s.weigh_in} onChange={(v) => set('weigh_in', v)}>
             <SubRow label="Dia">
               <div className="grid grid-cols-7 gap-1 rounded-xl bg-surface p-1">
                 {WEEKDAYS.map((d, i) => (
@@ -179,20 +183,20 @@ export function RemindersPage() {
             <SubRow label="Horário">
               <TimeInput value={s.weigh_time} onChange={(v) => set('weigh_time', v)} label="Horário da pesagem" big />
             </SubRow>
-          </ToggleRow>
-          <ToggleRow label="Resumo da noite" hint="21h: calorias e proteína do dia" value={s.night_summary} onChange={(v) => set('night_summary', v)} />
+          </ToggleRow>}
+          {has('food') && <ToggleRow label="Resumo da noite" hint="21h: calorias e proteína do dia" value={s.night_summary} onChange={(v) => set('night_summary', v)} />}
         </Section>
 
-        <Section icon={<Hourglass className="size-4" />} title="Jejum">
+        {has('fasting') && <Section icon={<Hourglass className="size-4" />} title="Jejum">
           <ToggleRow label="Meta de jejum concluída" hint="Só para quem ativou o jejum" value={s.fast_done} onChange={(v) => set('fast_done', v)} />
           <ToggleRow label="Janela fechando" hint="30 min antes do fim da janela de alimentação" value={s.window_closing} onChange={(v) => set('window_closing', v)} />
-        </Section>
+        </Section>}
 
-        <Section icon={<Users className="size-4" />} title="Grupos">
+        {has('groups') && <Section icon={<Users className="size-4" />} title="Grupos">
           <ToggleRow label="Reações e comentários" hint="No seu treino compartilhado" value={s.group_activity} onChange={(v) => set('group_activity', v)} />
           <ToggleRow label="Passaram você no placar" hint="Quando alguém fica à sua frente" value={s.group_overtaken} onChange={(v) => set('group_overtaken', v)} />
           <ToggleRow label="Cada treino novo no grupo" hint="Quando alguém do grupo postar um treino" value={s.group_posts} onChange={(v) => set('group_posts', v)} />
-        </Section>
+        </Section>}
 
         <Section icon={<Moon className="size-4" />} title="Sem exagero">
           <div className="space-y-2 px-4 py-3">

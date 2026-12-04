@@ -3,13 +3,17 @@ import { ChartLine, ChevronDown, ChevronLeft, ChevronRight, Droplet, Dumbbell, F
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
-import { DeficitCard } from '../components/DeficitCard'
+import { EnergyLine } from '../components/EnergyLine'
+import { overIsBad } from '../lib/objective'
+import { TrendCard } from '../components/TrendCard'
+import { WeightTab } from './ProgressPage'
+import { TrainingHome } from '../components/TrainingHome'
+import { useModules } from '../lib/modules'
 import { FirstSteps } from '../components/FirstSteps'
 import { WelcomeTour } from '../components/WelcomeTour'
 import { RemindersPrompt } from '../components/RemindersPrompt'
 import { FastingCard } from '../components/FastingCard'
 import { GroupsCard } from '../components/GroupsCard'
-import { HomeGoalCard } from '../components/HomeGoalCard'
 import { EntrySheet } from '../components/EntrySheet'
 import { MealCard } from '../components/MealCard'
 import { fmtAmount, groupByName, NUTRIENTS, RankBars } from '../components/NutrientBreakdown'
@@ -24,15 +28,56 @@ import { addDays, dayLabel, isoDate, parseIso } from '../lib/date'
 import { num } from '../lib/nutrition'
 import { mealForNow } from '../lib/meals'
 import { useTheme } from '../lib/theme'
-import type { DayData, Entry, WaterLog, WeightSummary } from '../lib/types'
+import type { DayData, Entry, WaterLog } from '../lib/types'
 
 const container = { hidden: {}, show: { transition: { staggerChildren: 0.05 } } }
 const item = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.28 } } }
 const MACROS_KEY = 'dt_macros_open'
 
 export function HomePage() {
+  const { has, onlyWeight } = useModules()
+  if (onlyWeight) return <WeightHome />
+  return has('food') ? <DayHome /> : <TrainingHome header={<HomeHeader title="Bora treinar" progress={has('groups')} />} />
+}
+
+/** Só Peso: a tela de progresso do peso inteira é a tela inicial */
+function WeightHome() {
+  return (
+    <div className="safe-top px-5 pt-5 pb-6">
+      <HomeHeader title="Seu peso" />
+      <WeightTab top={<TrendCard embedded />} />
+    </div>
+  )
+}
+
+function HomeHeader({ title, progress = false }: { title: string; progress?: boolean }) {
   const { theme } = useTheme()
   const { user } = useAuth()
+  return (
+    <header className="mb-3 flex items-center gap-3">
+      <Link to="/ajustes" aria-label="Seu perfil e ajustes" className="shrink-0">
+        <motion.div key={`${theme.id}-${user?.avatar_url ?? ''}`} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 320, damping: 14 }} whileTap={{ scale: 1.1 }}>
+          <Avatar size={52} />
+        </motion.div>
+      </Link>
+      <div className="min-w-0">
+        <p className="text-sm text-muted">
+          Oi, {user?.name.split(' ')[0]} {theme.heart}
+        </p>
+        <h1 className="text-2xl font-extrabold first-letter:uppercase">{title}</h1>
+      </div>
+      {/* Com Grupos na barra, Progresso fica aqui */}
+      {progress && (
+        <Link to="/progresso" aria-label="Progresso" className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full bg-soft text-link active:scale-90">
+          <ChartLine className="size-5" />
+        </Link>
+      )}
+    </header>
+  )
+}
+
+/** Tela inicial de quem usa Alimentação: o dia (calorias, água, refeições) e os cartões dos outros módulos ligados */
+function DayHome() {
   const [params, setParams] = useSearchParams()
   const date = params.get('data') ?? isoDate()
   const setDate = (d: string) => setParams(d === isoDate() ? {} : { data: d }, { replace: true })
@@ -82,27 +127,13 @@ export function HomePage() {
   const target = day?.kcal_target ?? goal?.kcal ?? 0
   const t = day?.totals
   const loaded = day && day.date === date
+  // A tela se monta com os módulos ligados (Ajustes → O que você usa no app)
+  const { has } = useModules()
+  const today = date === isoDate()
 
   return (
     <div className="safe-top px-5 pt-5">
-      {/* Cabeçalho */}
-      <header className="mb-3 flex items-center gap-3">
-        <Link to="/ajustes" aria-label="Seu perfil e ajustes" className="shrink-0">
-          <motion.div key={`${theme.id}-${user?.avatar_url ?? ''}`} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 320, damping: 14 }} whileTap={{ scale: 1.1 }}>
-            <Avatar size={52} />
-          </motion.div>
-        </Link>
-        <div className="min-w-0">
-          <p className="text-sm text-muted">
-            Oi, {user?.name.split(' ')[0]} {theme.heart}
-          </p>
-          <h1 className="text-2xl font-extrabold first-letter:uppercase">{dayLabel(date)}</h1>
-        </div>
-        {/* Progresso saiu da barra (lugar dos Grupos): atalho aqui */}
-        <Link to="/progresso" aria-label="Progresso" className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full bg-soft text-link active:scale-90">
-          <ChartLine className="size-5" />
-        </Link>
-      </header>
+      <HomeHeader title={dayLabel(date)} progress={has('groups')} />
 
       {/* Faixa da semana: toque no dia; pontinho = dia com registro */}
       <WeekStrip date={date} onPick={go} refreshKey={weekRefresh} />
@@ -142,13 +173,13 @@ export function HomePage() {
                 </motion.div>
               )}
               {/* Grupos: minha posição no desafio ativo */}
-              {date === isoDate() && (
+              {today && has('groups') && (
                 <motion.div variants={item} className="empty:hidden">
                   <GroupsCard />
                 </motion.div>
               )}
               {/* Jejum (só para quem ativou) */}
-              {date === isoDate() && (
+              {today && has('fasting') && (
                 <motion.div variants={item} className="empty:hidden">
                   <FastingCard />
                 </motion.div>
@@ -163,15 +194,20 @@ export function HomePage() {
 
               <motion.div variants={item}>
                 <Card className="flex flex-col items-center gap-5">
-                  <Ring value={t.kcal} max={target} size={120} stroke={10} color="var(--color-orchid)">
+                  {/* Um número só: quanto falta (ou passou) da meta. Passar da meta só é alerta se for contra o objetivo */}
+                  <Ring value={t.kcal} max={target} size={120} stroke={10} color="var(--color-orchid)" overColor={overIsBad(day.objective) ? 'var(--color-coral)' : 'var(--color-fiber)'}>
                     <span className="text-2xl font-extrabold">{fmtKcal(Math.abs(target - t.kcal))}</span>
-                    <span className="text-xs text-muted">{t.kcal > target ? 'kcal acima' : 'kcal restantes'}</span>
+                    <span className="text-xs text-muted">{t.kcal > target ? 'kcal acima' : 'kcal para a meta'}</span>
                   </Ring>
-                  <div className="grid w-full grid-cols-3 text-center text-sm">
-                    <Stat value={t.kcal} label="consumidas" />
+                  <div className="grid w-full auto-cols-fr grid-flow-col text-center text-sm">
+                    <Stat value={t.kcal} label="comidas" />
                     <Stat value={target} label={day.add_burned_to_goal && day.burned > 0 ? 'meta + treino' : 'meta'} />
-                    <Stat value={day.burned} label="gastas no treino" prefix="~" icon={<Flame className="size-4 text-coral" />} />
+                    {/* Treino: deixa claro se soma na meta ou se já está no gasto do corpo */}
+                    {(has('workouts') || day.burned > 0) && <Stat value={day.burned} label={day.burned > 0 && !day.add_burned_to_goal && day.energy.available ? 'treino (já no gasto)' : 'treino'} prefix="~" icon={<Flame className="size-4 text-coral" />} />}
                   </div>
+
+                  {/* Quanto o corpo gasta e de onde vem a meta (hoje) ou o balanço do dia (dias passados) */}
+                  {date <= isoDate() && <EnergyLine energy={day.energy} consumed={t.kcal} isToday={date === isoDate()} goalKcal={target} burned={day.burned} objective={day.objective} />}
 
                   {/* Macros recolhíveis (preferência salva no aparelho) */}
                   <div className="w-full">
@@ -218,20 +254,6 @@ export function HomePage() {
                 <WaterCard date={date} total={t.water} goal={goal.water_ml} logs={day.water} onChange={load} />
               </motion.div>
 
-              {/* Déficit calórico (gasto estimado − consumido); não faz sentido em dias futuros */}
-              {day.energy && date <= isoDate() && (
-                <motion.div variants={item}>
-                  <DeficitCard energy={day.energy} consumed={t.kcal} isToday={date === isoDate()} goalKcal={target} burned={day.burned} />
-                </motion.div>
-              )}
-
-              {/* Meta de peso (embaixo, antes da alimentação) */}
-              {date === isoDate() && (
-                <motion.div variants={item} className="empty:hidden">
-                  <HomeGoalCard />
-                </motion.div>
-              )}
-
               {/* Refeições logo após o resumo: é a ação mais usada */}
               <motion.div variants={item} className="space-y-3">
                 <div className="flex items-center justify-between px-1 pt-1">
@@ -250,10 +272,14 @@ export function HomePage() {
                 ))}
               </motion.div>
 
+              {/* Seu rumo: estou perdendo ou ganhando peso? (depois das refeições) */}
+              {today && has('weight') && (
+                <motion.div variants={item}>
+                  <TrendCard />
+                </motion.div>
+              )}
 
-              <motion.div variants={item} className="pb-6">
-                <WeightMini />
-              </motion.div>
+              <div className="pb-6" />
             </motion.div>
           </motion.div>
         )}
@@ -298,20 +324,23 @@ function DayBreakdown({ day }: { day: DayData }) {
 
 
 function QuickCards({ day, date }: { day: DayData; date: string }) {
+  const { has } = useModules()
   const navigate = useNavigate()
   const meal = mealForNow(day.meals)
   const isToday = date === isoDate()
   const trained = day.trainings.length > 0
 
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <QuickTile icon={Dumbbell} label="Treinar" hint={trained ? `${day.trainings.length === 1 ? 'Feito' : `${day.trainings.length} feitos`} ✓` : isToday ? 'Agora ou já feito' : 'Registrar'} done={trained} onClick={openTrain} />
+    <div className="grid auto-cols-fr grid-flow-col gap-2">
+      {has('workouts') && <QuickTile icon={Dumbbell} label="Treinar" hint={trained ? `${day.trainings.length === 1 ? 'Feito' : `${day.trainings.length} feitos`} ✓` : isToday ? 'Agora ou já feito' : 'Registrar'} done={trained} onClick={openTrain} />}
       <QuickTile
         icon={Utensils}
         label="Registrar refeição"
         hint={meal ? (meal.kcal > 0 ? `${meal.name} · ${fmtKcal(meal.kcal)} kcal` : meal.name) : 'Adicionar'}
         onClick={() => navigate(`/adicionar?${new URLSearchParams({ ...(meal ? { refeicao: String(meal.id) } : {}), ...(isToday ? {} : { data: date }) })}`)}
       />
+      {/* Sem Treinos, o espaço vira pesar */}
+      {has('weight') && !has('workouts') && <QuickTile icon={Scale} label="Registrar peso" hint="Leva 5 segundos" onClick={() => navigate('/progresso?aba=peso&registrar=1')} />}
     </div>
   )
 }
@@ -386,40 +415,6 @@ function HomeSkeleton() {
 }
 
 /* ───────────── Peso ───────────── */
-
-function WeightMini() {
-  const [s, setS] = useState<WeightSummary | null>(null)
-  useEffect(() => {
-    api<{ summary: WeightSummary }>('/weights?range=30').then((r) => setS(r.summary)).catch(() => {})
-  }, [])
-  if (!s) return null
-  const kg = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-
-  return (
-    <Card className="flex items-center justify-between gap-3 !py-4">
-      <Link to="/progresso?aba=peso" className="flex min-w-0 items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-soft text-link">
-          <Scale className="size-5" />
-        </span>
-        <span className="min-w-0">
-          <span className="block text-sm text-muted">Peso</span>
-          <span className="block font-semibold">
-            {s.current !== null ? `${kg(s.current)} kg` : 'Ainda sem registro'}
-            {s.change_total !== null && s.change_total !== 0 && (
-              <span className="ml-2 text-sm font-normal text-muted">
-                {s.change_total > 0 ? '+' : '−'}
-                {kg(Math.abs(s.change_total))} kg
-              </span>
-            )}
-          </span>
-        </span>
-      </Link>
-      <Link to="/progresso?aba=peso&registrar=1" className="shrink-0 rounded-full bg-soft px-4 py-2 text-sm font-semibold text-link active:scale-95">
-        Registrar
-      </Link>
-    </Card>
-  )
-}
 
 function Stat({ value, label, prefix = '', icon }: { value: number; label: string; prefix?: string; icon?: ReactNode }) {
   return (

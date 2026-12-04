@@ -2,13 +2,16 @@ import { ask } from '../components/Dialog'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Bell, BookOpen, ChartLine, ChevronRight, Dumbbell, Hourglass, Info, KeyRound, ListOrdered, LogOut, RefreshCw, ShieldCheck, Target, Trash2, UserRound, type LucideIcon } from 'lucide-react'
+import { Bell, BookOpen, ChartLine, ChevronRight, Dumbbell, Hourglass, Info, KeyRound, LayoutGrid, ListOrdered, LogOut, RefreshCw, Scale, ShieldCheck, Target, Trash2, UserRound, type LucideIcon } from 'lucide-react'
 import { AvatarEditor } from '../components/Avatar'
 import { Alert, Button, Card, Field, PasswordField } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import type { User } from '../lib/types'
 import { useToast } from '../components/Toast'
+import { OBJECTIVE_OPTIONS, ObjectiveSheet } from '../components/ObjectiveSheet'
+import { ModulesSheet } from '../components/ModulesSheet'
+import { MODULES, useModules } from '../lib/modules'
 import { WeeklyGoalSheet } from '../components/WeeklyGoalSheet'
 import { APP_VERSION, checkForUpdate, hardRefresh } from '../lib/pwa'
 import { THEMES, useTheme } from '../lib/theme'
@@ -112,6 +115,10 @@ export function SettingsPage() {
   const [open, setOpen] = useState<string | null>(params.get('abrir') === 'dados' ? 'profile' : null)
   const toggle = (k: string) => setOpen(open === k ? null : k)
   const [goalOpen, setGoalOpen] = useState(false)
+  const [objectiveOpen, setObjectiveOpen] = useState(false)
+  const [modulesOpen, setModulesOpen] = useState(false)
+  const { has, list, onlyWeight } = useModules()
+  const food = has('food')
 
   const [profile, setProfile] = useState({
     name: user?.name ?? '',
@@ -148,33 +155,45 @@ export function SettingsPage() {
         <AvatarEditor />
       </Card>
 
+      <Group title="Seu app">
+        <ButtonRow onClick={() => setModulesOpen(true)} icon={LayoutGrid} title="O que você usa no app" hint={list.length === MODULES.length ? 'Tudo ligado' : MODULES.filter((m) => list.includes(m.key)).map((m) => m.label).join(', ')} />
+      </Group>
+      <ModulesSheet open={modulesOpen} onClose={() => setModulesOpen(false)} />
+
       <Group title="Metas">
-        <LinkRow to="/metas" icon={Target} title="Metas diárias" hint="Calorias, macros, água e como o dia conta" />
-        <ButtonRow
+        {(food || has('weight')) && <ButtonRow
+          onClick={() => setObjectiveOpen(true)}
+          icon={Scale}
+          title="Objetivo"
+          hint={OBJECTIVE_OPTIONS.find((o) => o.key === user?.objective)?.label ?? 'Escolha: perder, manter ou ganhar peso'}
+        />}
+        {food && <LinkRow to="/metas" icon={Target} title="Metas diárias" hint="Calorias, macros, água e como o dia conta" />}
+        {has('workouts') && <ButtonRow
           onClick={() => setGoalOpen(true)}
           icon={Dumbbell}
           title="Treinos por semana"
           hint={`${user?.weekly_workout_goal ?? 3} ${(user?.weekly_workout_goal ?? 3) === 1 ? 'treino' : 'treinos'} por semana`}
-        />
+        />}
       </Group>
       <WeeklyGoalSheet open={goalOpen} onClose={() => setGoalOpen(false)} value={user?.weekly_workout_goal ?? 3} />
+      <ObjectiveSheet open={objectiveOpen} onClose={() => setObjectiveOpen(false)} />
 
-      <Group title="Acompanhamento">
-        <LinkRow to="/progresso" icon={ChartLine} title="Progresso" hint="Semana, alimentos, treinos e peso" />
-      </Group>
+      {!onlyWeight && <Group title="Acompanhamento">
+        <LinkRow to="/progresso" icon={ChartLine} title="Progresso" hint={[food && 'Resumo', food && 'dieta', food && 'alimentos', has('workouts') && 'treinos', has('weight') && 'peso'].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())} />
+      </Group>}
 
-      <Group title="Jejum">
+      {has('fasting') && <Group title="Jejum">
         <LinkRow to="/jejum" icon={Hourglass} title="Jejum intermitente" hint="Começa e termina sozinho com seus registros" />
-      </Group>
+      </Group>}
 
       <Group title="Lembretes">
-        <LinkRow to="/lembretes" icon={Bell} title="Lembretes" hint="Refeições, água, treino e pesagem" />
+        <LinkRow to="/lembretes" icon={Bell} title="Lembretes" hint="O que avisar e em que horário" />
       </Group>
 
-      <Group title="Refeições">
+      {food && <Group title="Refeições">
         <LinkRow to="/receitas" icon={BookOpen} title="Refeições completas" hint="Combinações para registrar com 1 toque" />
         <LinkRow to="/refeicoes" icon={ListOrdered} title="Refeições do dia" hint="Renomear, reordenar, ocultar ou criar" />
-      </Group>
+      </Group>}
 
       <section>
         <h2 className="mb-2 px-1 text-xs font-bold tracking-wider text-muted uppercase">Aparência</h2>

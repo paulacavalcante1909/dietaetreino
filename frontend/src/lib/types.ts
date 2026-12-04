@@ -5,6 +5,10 @@ export interface User {
   created_at: string
   add_burned_to_goal?: boolean
   weekly_workout_goal?: number
+  /** Objetivo de peso ('none' = só quer se organizar; nulo = ainda não respondeu) */
+  objective?: 'lose' | 'keep' | 'gain' | 'none' | null
+  /** Partes do app ligadas (nulo = todas) */
+  modules?: ('food' | 'workouts' | 'weight' | 'groups' | 'fasting')[] | null
   sex?: 'f' | 'm' | null
   birth_date?: string | null
   height_cm?: number | null
@@ -149,6 +153,8 @@ export interface DayData {
   burned: number // kcal estimadas gastas nos treinos do dia
   energy: Energy
   add_burned_to_goal: boolean
+  /** Objetivo valendo (o escolhido ou o da meta de peso) */
+  objective: 'lose' | 'keep' | 'gain' | null
   kcal_target: number | null // meta + treino (se a preferência estiver ligada)
   meals: DayMeal[]
   water: WaterLog[]
@@ -265,6 +271,8 @@ export type Energy =
       level: string
       checkins_per_week: number
       window_days: number
+      formula_get: number
+      calibrated: boolean // usando o gasto real aceito no Resumo
       get: number
       deficit?: number // GET − consumido (negativo = superávit)
     }

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { clockOf, duration, type FastingData } from '../lib/fasting'
+import { useModules } from '../lib/modules'
 import { Ring } from './Ring'
 
 /** Tela inicial: jejum agora (só para quem ativou). Atualiza a cada minuto. */
@@ -20,7 +21,21 @@ export function FastingCard() {
     }
   }, [])
 
+  const { chosen } = useModules()
   const st = data?.status
+  // Escolheu Jejum no primeiro acesso ou em Ajustes, mas ainda não ativou: convida
+  if (data && !data.settings.enabled && chosen) {
+    return (
+      <Link to="/jejum" className="flex items-center gap-4 rounded-[var(--radius-card)] bg-surface p-4 shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)] active:scale-[0.99]">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-soft text-link"><Hourglass className="size-5" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold">Ative seu jejum</span>
+          <span className="block text-sm text-muted">Escolha o plano (12:12, 16:8…). Ele começa e termina sozinho.</span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-muted" />
+      </Link>
+    )
+  }
   if (!data?.settings.enabled || !st) return null
 
   const fasting = st.state === 'fasting'

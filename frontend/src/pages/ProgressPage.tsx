@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { notifyChanged } from '../components/Layout'
+import { ReviewTab } from '../components/ReviewTab'
 import { Sheet } from '../components/Sheet'
 import { useToast } from '../components/Toast'
 import { WeeklyGoalSheet } from '../components/WeeklyGoalSheet'
@@ -11,7 +13,9 @@ import { Bar, Ring, fmt, fmtKcal } from '../components/Ring'
 import { Activity, CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Droplet, Flame, Info, Pencil, Target, Timer, TrendingDown, TrendingUp } from 'lucide-react'
 import { Alert, Button, Card, EmptyState, Field } from '../components/ui'
 import { api, ApiError } from '../lib/api'
+import { balanceTone, TONE_BG, type Objective } from '../lib/objective'
 import { addDays, isoDate, parseIso } from '../lib/date'
+import { useModules } from '../lib/modules'
 import { num } from '../lib/nutrition'
 import type { Energy, Goal, Weight, WeightSummary } from '../lib/types'
 import { NUTRIENTS, RankBars, type FoodNutrients, type NutrientKey } from '../components/NutrientBreakdown'
@@ -51,7 +55,9 @@ interface FoodStat extends FoodNutrients {
  */
 function FoodsTab() {
   const [days, setDays] = useState<7 | 30>(30)
-  const [nutrient, setNutrient] = useState<NutrientKey>('kcal')
+  const [params] = useSearchParams()
+  // ?nutriente=protein: vindo de uma dica do Resumo
+  const [nutrient, setNutrient] = useState<NutrientKey>(NUTRIENTS.find((x) => x.key === params.get('nutriente'))?.key ?? 'kcal')
   const [data, setData] = useState<{ foods: FoodStat[]; logged_days: number; totals: Record<NutrientKey, number> } | null>(null)
 
   useEffect(() => {
@@ -143,13 +149,18 @@ function FoodsTab() {
   )
 }
 
-/** Aba Peso: peso atual, variação, gráfico por período e histórico. */
-function WeightTab() {
+/** Aba Peso: peso atual, variação, gráfico por período e histórico. É também a tela inicial de quem usa só Peso (`top` = "Seu rumo"). */
+export function WeightTab({ top }: { top?: ReactNode }) {
   const [params, setParams] = useSearchParams()
   const [range, setRange] = useState<string>('90')
   const [weights, setWeights] = useState<Weight[] | null>(null)
   const [summary, setSummary] = useState<WeightSummary | null>(null)
-  const [editing, setEditing] = useState<Weight | 'new' | null>(params.get('registrar') ? 'new' : null)
+  const [editing, setEditing] = useState<Weight | 'new' | null>(null)
+  // ?registrar=1 abre o registro, inclusive com a tela já aberta (botão "+")
+  const register = params.get('registrar')
+  useEffect(() => {
+    if (register) setEditing('new')
+  }, [register])
   const [goalData, setGoalData] = useState<WeightGoalData | null>(null)
   const loadGoal = useCallback(() => {
     api<WeightGoalData>('/weight-goal').then(setGoalData).catch(() => {})
@@ -167,7 +178,11 @@ function WeightTab() {
 
   const close = () => {
     setEditing(null)
-    if (params.get('registrar')) setParams({ aba: 'peso' }, { replace: true })
+    if (register)
+      setParams((p) => {
+        p.delete('registrar')
+        return p
+      }, { replace: true })
   }
 
   const empty = summary && summary.current === null
@@ -183,6 +198,7 @@ function WeightTab() {
       ) : (
         summary && (
           <>
+            {top}
             {/* Número em destaque + variações */}
             <Card>
               <p className="text-sm text-muted">Peso atual</p>
@@ -259,6 +275,7 @@ function WeightTab() {
         onSaved={() => {
           close()
           load()
+          notifyChanged() // "Seu rumo" e a tela inicial acompanham
         }}
       />
     </div>
@@ -349,31 +366,40 @@ function WeightSheet({ weight, onClose, onSaved }: { weight: Weight | 'new' | nu
 /* ───────────────────────── Página ───────────────────────── */
 
 const TABS = [
-  ['semana', 'Semana'],
-  ['treinos', 'Treinos'],
-  ['alimentos', 'Alimentos'],
-  ['peso', 'Peso'],
+  ['resumo', 'Resumo', null],
+  ['semana', 'Dieta', 'food'],
+  ['treinos', 'Treinos', 'workouts'],
+  ['alimentos', 'Alimentos', 'food'],
+  ['peso', 'Peso', 'weight'],
 ] as const
 
 /** Progresso: resumo da semana (alimentação), treinos e peso. */
 export function ProgressPage() {
   const [params, setParams] = useSearchParams()
-  const tab = (TABS.find((t) => t[0] === params.get('aba'))?.[0] ?? 'semana') as (typeof TABS)[number][0]
+  const { has, onlyWeight } = useModules()
+  // Só as abas dos módulos ligados; um link direto (ex.: registrar o peso para estimar o gasto) ainda abre a dele
+  // Resumo: quando há o que juntar (Alimentação, ou Treinos com Peso)
+  const summary = has('food') || (has('workouts') && has('weight'))
+  const tabs = TABS.filter((t) => (t[2] ? has(t[2]) : summary) || t[0] === params.get('aba'))
+  const tab = tabs.find((t) => t[0] === params.get('aba'))?.[0] ?? tabs[0][0]
+
+  // Só Peso: o Progresso é a tela inicial (links antigos e lembretes vão para lá)
+  if (onlyWeight) return <Navigate to={params.get('registrar') ? '/?registrar=1' : '/'} replace />
 
   return (
     <div className="safe-top space-y-4 px-5 pt-6 pb-6">
       <h1 className="text-2xl font-extrabold">Progresso</h1>
-      <div className="flex gap-1 rounded-2xl bg-soft p-1" role="tablist" aria-label="Seções do progresso">
-        {TABS.map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setParams({ aba: k }, { replace: true })} className="relative flex-1 rounded-xl py-2.5 text-sm font-bold">
+      {tabs.length > 1 && <div className="flex gap-1 rounded-2xl bg-soft p-1" role="tablist" aria-label="Seções do progresso">
+        {tabs.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setParams({ aba: k }, { replace: true })} className={`relative flex-auto rounded-xl py-2.5 font-bold ${tabs.length > 4 ? 'text-[13px]' : 'text-sm'}`}>
             {tab === k && <motion.span layoutId="progress-tab" className="absolute inset-0 rounded-xl bg-surface shadow-sm" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
             <span className={`relative ${tab === k ? 'text-link' : 'text-muted'}`}>{label}</span>
           </button>
         ))}
-      </div>
+      </div>}
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-          {tab === 'semana' ? <WeekTab /> : tab === 'treinos' ? <WorkoutsTab /> : tab === 'alimentos' ? <FoodsTab /> : <WeightTab />}
+          {tab === 'resumo' ? <ReviewTab /> : tab === 'semana' ? <WeekTab /> : tab === 'treinos' ? <WorkoutsTab /> : tab === 'alimentos' ? <FoodsTab /> : <WeightTab />}
         </motion.div>
       </AnimatePresence>
     </div>
@@ -406,14 +432,16 @@ function WeekTab() {
   })
   const [days, setDays] = useState<WeekDay[] | null>(null)
   const [energy, setEnergy] = useState<Energy | null>(null)
+  const [objective, setObjective] = useState<Objective | null>(null)
   const [picked, setPicked] = useState<string | null>(null) // barra tocada no gráfico de calorias
 
   useEffect(() => {
     setDays(null)
-    api<{ days: WeekDay[]; energy: Energy }>(`/stats/week?start=${start}`)
+    api<{ days: WeekDay[]; energy: Energy; objective: Objective | null }>(`/stats/week?start=${start}`)
       .then((r) => {
         setDays(r.days)
         setEnergy(r.energy)
+        setObjective(r.objective)
       })
       .catch(() => setDays([]))
   }, [start])
@@ -472,7 +500,7 @@ function WeekTab() {
 
           {/* Balanço da semana: soma de (gasto estimado − consumido) nos dias já encerrados */}
           {withGet.length > 0 ? (
-            <WeekBalanceCard balance={deficitTotal} days={withGet.length} />
+            <WeekBalanceCard balance={deficitTotal} days={withGet.length} objective={objective} />
           ) : todayPending ? (
             <p className="rounded-2xl bg-soft p-3 text-sm text-muted">O balanço da semana usa só os dias que já terminaram. O de hoje você acompanha na tela inicial.</p>
           ) : (
@@ -764,13 +792,15 @@ function GoalDaysCard({ inGoal, logged, outliers, goal }: { inGoal: number; logg
 }
 
 /** Comeu mais ou menos do que gastou na semana, sem jargão. Positivo = comeu menos (déficit). */
-function WeekBalanceCard({ balance, days }: { balance: number; days: number }) {
+function WeekBalanceCard({ balance, days, objective }: { balance: number; days: number; objective: Objective | null }) {
   const ateLess = balance >= 0
+  // Cor pela direção do objetivo (para quem quer ganhar, comer a mais é o certo)
+  const tone = balanceTone(objective, balance / days)
   const kg = (Math.abs(balance) / 7700).toLocaleString('pt-BR', { maximumFractionDigits: 2 })
   return (
     <Card className="space-y-3">
       <div className="flex items-start gap-3">
-        <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${ateLess ? 'bg-fiber/15 text-fiber' : 'bg-coral/15 text-coral'}`}>
+        <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${TONE_BG[tone]}`}>
           {ateLess ? <TrendingDown className="size-5" /> : <TrendingUp className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">

@@ -4,6 +4,11 @@ import { useNavigate } from 'react-router-dom'
 import { Sparkles } from 'lucide-react'
 import { AboutYouForm } from '../components/AboutYouForm'
 import { ObjectivePicker, SuggestGoalsSheet } from '../components/GoalSuggestion'
+import { ObjectiveOptions, useSaveObjective } from '../components/ObjectiveSheet'
+import { ModuleOptions, useSaveModules } from '../components/ModulesSheet'
+import { PENDING_INVITE } from '../lib/groups'
+import { modulesOf, type Module } from '../lib/modules'
+import type { ObjectiveChoice } from '../lib/objective'
 import { fmtKcal } from '../components/Ring'
 import { Alert, BackButton, Button, Field, Logo } from '../components/ui'
 import { api, ApiError } from '../lib/api'
@@ -39,10 +44,16 @@ export function GoalsPage({ onboarding = false }: { onboarding?: boolean }) {
   const [loading, setLoading] = useState(false)
   const [saved, setSaved] = useState(false)
   const [suggestOpen, setSuggestOpen] = useState(false)
-  // Primeiro acesso: passo "Sobre você" (opcional) antes das metas
-  const [step, setStep] = useState<'about' | 'goals'>(onboarding && !(user?.sex && user?.birth_date && user?.height_cm) ? 'about' : 'goals')
+  // Primeiro acesso: o que vai usar → "Sobre você" (opcional) → metas. Sem Alimentação, só o objetivo (se usar Peso)
+  const bodyDone = !!(user?.sex && user?.birth_date && user?.height_cm)
+  const [step, setStep] = useState<'modules' | 'objective' | 'about' | 'goals'>(!onboarding ? 'goals' : !user?.modules ? 'modules' : bodyDone ? 'goals' : 'about')
+  const [modules, setModules] = useState<Module[]>(user?.modules ?? (localStorage.getItem(PENDING_INVITE) ? ['food', 'workouts', 'weight', 'groups'] : ['food', 'workouts', 'weight']))
+  const saveModules = useSaveModules()
   const [energy, setEnergy] = useState<Energy | null>(null)
   const [objective, setObjective] = useState<Objective | null>(null)
+  // Resposta dada nesta tela (inclui "só quero me organizar"): salva junto com as metas
+  const [choice, setChoice] = useState<ObjectiveChoice | null>(null)
+  const saveObjective = useSaveObjective()
   const [suggested, setSuggested] = useState(false)
   const [kcalMode, setKcalMode] = useState<KcalMode>(goal?.kcal_mode ?? 'range')
   const { theme } = useTheme()
@@ -54,7 +65,11 @@ export function GoalsPage({ onboarding = false }: { onboarding?: boolean }) {
     if (onboarding && step === 'goals' && !energy) api<{ energy: Energy }>('/me/energy').then((r) => setEnergy(r.energy)).catch(() => {})
   }, [onboarding, step, energy])
 
-  const applySuggestion = (g: Partial<Goal>) => {
+  const applySuggestion = (g: Partial<Goal>, o?: Objective) => {
+    if (o) {
+      setObjective(o)
+      setChoice(o)
+    }
     const { kcal_mode, ...numbers } = g
     setForm((f) => ({ ...f, ...Object.fromEntries(Object.entries(numbers).map(([k, v]) => [k, String(v)])) }))
     if (kcal_mode) setKcalMode(kcal_mode)
@@ -74,6 +89,7 @@ export function GoalsPage({ onboarding = false }: { onboarding?: boolean }) {
       const body = { ...Object.fromEntries(fields.map((f) => [f.key, num(form[f.key])])), kcal_mode: kcalMode }
       const r = await api<{ goal: Goal }>('/goals', { method: 'POST', body })
       setGoal(r.goal)
+      if (choice) await saveObjective(choice)
       if (onboarding) navigate('/', { replace: true })
       else {
         setSaved(true)
@@ -85,6 +101,72 @@ export function GoalsPage({ onboarding = false }: { onboarding?: boolean }) {
       setLoading(false)
     }
   }
+
+  const backToModules = (
+    <button type="button" onClick={() => setStep('modules')} className="mt-3 w-full py-2 text-sm font-semibold text-link">
+      Mudar o que vou usar
+    </button>
+  )
+
+  // O que a pessoa vai usar: a tela inicial, a barra e os lembretes se montam com isso
+  if (step === 'modules')
+    return (
+      <div className="safe-top px-5 pt-6 pb-8">
+        <div className="mb-5 flex flex-col items-center text-center">
+          <Logo size={56} />
+          <h1 className="mt-4 text-2xl font-bold">Olá, {user?.name.split(' ')[0]}! {theme.heart}</h1>
+          <p className="mt-1 text-muted">O que você quer usar no app? Marque quantos quiser; dá para mudar depois em Ajustes.</p>
+        </div>
+        <ModuleOptions value={modules} onChange={setModules} />
+        <div className="mt-5">
+          <Button
+            type="button"
+            loading={loading}
+            disabled={modules.length === 0}
+            onClick={async () => {
+              setLoading(true)
+              const ok = await saveModules(modules)
+              setLoading(false)
+              if (!ok) return
+              if (modules.includes('food')) {
+                if (goal) navigate('/', { replace: true })
+                else setStep(bodyDone ? 'goals' : 'about')
+              } else if (modules.includes('weight')) setStep('objective')
+              else navigate('/', { replace: true })
+            }}
+          >
+            {modules.length === 0 ? 'Marque pelo menos um' : 'Continuar'}
+          </Button>
+        </div>
+      </div>
+    )
+
+  if (step === 'objective')
+    return (
+      <div className="safe-top px-5 pt-6 pb-8">
+        <div className="mb-5 flex flex-col items-center text-center">
+          <Logo size={56} />
+          <h1 className="mt-4 text-2xl font-bold">Qual é o seu objetivo?</h1>
+          <p className="mt-1 text-muted">Ele decide as cores: verde quando seu peso vai na direção do que você quer.</p>
+        </div>
+        <ObjectiveOptions value={choice} onPick={setChoice} />
+        <div className="mt-5">
+          <Button
+            type="button"
+            loading={loading}
+            disabled={!choice}
+            onClick={async () => {
+              setLoading(true)
+              if (await saveObjective(choice!)) navigate('/', { replace: true })
+              setLoading(false)
+            }}
+          >
+            Começar
+          </Button>
+        </div>
+        {backToModules}
+      </div>
+    )
 
   if (step === 'about')
     return (
@@ -103,6 +185,7 @@ export function GoalsPage({ onboarding = false }: { onboarding?: boolean }) {
         <button type="button" onClick={() => setStep('goals')} className="mt-3 w-full py-2 text-sm font-semibold text-muted">
           Pular por enquanto
         </button>
+        {backToModules}
       </div>
     )
 
@@ -120,10 +203,17 @@ export function GoalsPage({ onboarding = false }: { onboarding?: boolean }) {
           <ObjectivePicker
             energy={energy}
             selected={objective}
-            onApply={(g, o) => {
-              applySuggestion(g)
-              setObjective(o)
-            }}
+            onApply={(g, o) => applySuggestion(g, o)}
+          />
+        </div>
+      )}
+      {/* Sem os dados do corpo não dá para sugerir números, mas o objetivo é perguntado do mesmo jeito */}
+      {onboarding && energy !== null && !energy.available && (
+        <div className="mb-5">
+          <p className="mb-2 font-bold">Qual é o seu objetivo?</p>
+          <ObjectiveOptions
+            value={choice}
+            onPick={setChoice}
           />
         </div>
       )}
@@ -237,11 +327,12 @@ export function GoalsPage({ onboarding = false }: { onboarding?: boolean }) {
         </>
         )}
 
-        {!onboarding && <BurnedToggle />}
+        {!onboarding && modulesOf(user).includes('workouts') && <BurnedToggle />}
 
         <Button type="submit" loading={loading} disabled={onboarding && !numbersVisible && !objective}>
           {saved ? 'Metas salvas ✓' : onboarding ? 'Começar' : 'Salvar metas'}
         </Button>
+        {onboarding && backToModules}
       </form>
     </div>
   )

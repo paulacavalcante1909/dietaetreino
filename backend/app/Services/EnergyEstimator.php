@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
  * nas últimas 4 semanas, ou desde a criação da conta, se for mais recente).
  * Déficit = GET − calorias consumidas no dia. O gasto dos treinos NÃO é somado de novo,
  * porque já está embutido no fator de atividade.
+ * Se a pessoa aceitou o gasto real (RealExpenditure), o GET da fórmula é corrigido por ele em todas as telas.
  */
 class EnergyEstimator
 {
@@ -31,7 +32,7 @@ class EnergyEstimator
     /**
      * Dados do gasto para uma data. Sem perfil completo, devolve só o que falta.
      *
-     * @return array{available: false, missing: list<'sex'|'birth_date'|'height_cm'|'weight'>}|array{available: true, missing: array{}, weight: float, height_cm: int, age: int, sex: 'f'|'m', tmb: int, factor: float, level: string, checkins_per_week: float, window_days: int, get: int}
+     * @return array{available: false, missing: list<'sex'|'birth_date'|'height_cm'|'weight'>}|array{available: true, missing: array{}, weight: float, height_cm: int, age: int, sex: 'f'|'m', tmb: int, factor: float, level: string, checkins_per_week: float, window_days: int, formula_get: int, calibrated: bool, get: int}
      */
     public function forDate(User $user, string $date): array
     {
@@ -74,7 +75,10 @@ class EnergyEstimator
             'level' => $level,
             'checkins_per_week' => round($perWeek, 1),
             'window_days' => $windowDays,
-            'get' => (int) round($tmb * $factor),
+            'formula_get' => (int) round($tmb * $factor),
+            'calibrated' => $user->energy_factor !== null,
+            // Com o gasto real, arredonda para a dezena (é o mesmo número que o Resumo mostra)
+            'get' => $user->energy_factor === null ? (int) round($tmb * $factor) : (int) round($tmb * $factor * $user->energy_factor, -1),
         ];
     }
 
