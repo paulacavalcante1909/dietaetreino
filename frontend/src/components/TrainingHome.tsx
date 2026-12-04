@@ -64,7 +64,7 @@ export function TrainingHome({ header }: { header: ReactNode }) {
 
   return (
     <div className="safe-top space-y-4 px-5 pt-5 pb-6">
-      <div className="-mb-1">{header}</div>
+      <div className="mb-1">{header}</div>
       <WelcomeTour />
 
       {withGroups && groups && groups.length > 0 && <StoriesRow />}
@@ -90,7 +90,6 @@ export function TrainingHome({ header }: { header: ReactNode }) {
           <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-link"><Users className="size-6" /></span>
           <span className="min-w-0 flex-1">
             <span className="block font-bold">{groups.length > 0 ? 'Nenhum desafio rolando agora' : 'Treine com amigos'}</span>
-            <span className="block text-sm text-muted">Crie um desafio ou entre com um código: cada treino vale ponto.</span>
           </span>
           <ChevronRight className="size-5 shrink-0 text-muted" />
         </Link>
@@ -175,7 +174,7 @@ function NextWorkout({ workouts, trainedToday, isNew }: { workouts: Workout[]; t
     return (
       <>
         {isNew ? (
-          <Hero label="Para começar" title="Escolha sua ficha" text="Use uma ficha pronta (iniciante, em casa, ABC…) ou monte a sua." badge={<LayoutList className="size-6" />}>
+          <Hero label="Para começar" title="Escolha sua ficha" badge={<LayoutList className="size-6" />}>
             <Link to="/treinos/fichas-prontas" className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary font-bold text-white active:scale-[0.98]">
               <LayoutList className="size-5" /> Ver fichas prontas
             </Link>
