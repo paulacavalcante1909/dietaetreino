@@ -19,7 +19,6 @@ export function ModuleOptions({ value, onChange }: { value: Module[]; onChange: 
             <span className="text-2xl">{m.emoji}</span>
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{m.label}</span>
-              <span className="block text-xs text-muted">{m.hint}</span>
             </span>
             <span className={`flex size-6 shrink-0 items-center justify-center rounded-lg border-2 ${on ? 'border-primary bg-primary text-white' : 'border-line'}`}>{on && <Check className="size-4" strokeWidth={3.5} />}</span>
           </button>
@@ -58,8 +57,7 @@ export function ModulesSheet({ open, onClose }: { open: boolean; onClose: () => 
   }, [open])
 
   return (
-    <Sheet open={open} onClose={onClose} title="O que você usa no app">
-      <p className="-mt-1 mb-3 text-sm text-muted">A tela inicial, a barra e os lembretes se montam com o que estiver marcado. Desmarcar só esconde: nada é apagado.</p>
+    <Sheet open={open} onClose={onClose} title="O que você usa">
       <ModuleOptions value={value} onChange={setValue} />
       <div className="mt-4">
         <Button

@@ -67,12 +67,15 @@ class FoodController extends Controller
             $query->where('search_name', 'like', '%'.$w.'%');
         }
 
-        // Ranking: meus alimentos > começa com a busca > já usados > nome mais curto
+        // Ranking: meus alimentos > começa com a busca > já usados > prontos para comer > mais comuns > nome mais curto
+        $commonIds = $this->commonIds();
         $usedIds = $user->entries()->whereNotNull('food_id')->distinct()->pluck('food_id');
         $foods = $query
             ->orderByRaw('user_id IS NULL')
             ->orderByRaw('search_name NOT LIKE ?', [$words[0].'%'])
             ->when($usedIds->isNotEmpty(), fn (Builder $b) => $b->orderByRaw('id NOT IN ('.$usedIds->implode(',').')'))
+            ->when(! preg_match('/\bcrua?s?\b/', $q), fn (Builder $b) => $b->orderByRaw($this->needsCookingSql()))
+            ->when($commonIds, fn (Builder $b) => $b->orderByRaw('id NOT IN ('.implode(',', $commonIds).')'))
             ->orderByRaw('CHAR_LENGTH(name)')
             ->limit(40)
             ->get();
@@ -90,7 +93,17 @@ class FoodController extends Controller
 
     public function common(Request $request): JsonResponse
     {
-        $ids = Cache::remember('foods.common.v1', now()->addDay(), function () {
+        $ids = $this->commonIds();
+        $foods = Food::whereIn('id', $ids)->select(self::LIST_COLUMNS)->get()
+            ->sortBy(fn ($f) => array_search($f->id, $ids, true))->values();
+
+        return response()->json(['foods' => $this->markFavorites($request->user(), $foods)]);
+    }
+
+    /** @return array<int, int> */
+    private function commonIds(): array
+    {
+        return Cache::remember('foods.common.v1', now()->addDay(), function () {
             return collect(self::COMMON)->map(function (string $term) {
                 $q = Food::whereNull('user_id')->where('source', 'taco');
                 foreach ($this->searchWords($term) as $w) {
@@ -100,11 +113,20 @@ class FoodController extends Controller
                 return $q->orderByRaw('CHAR_LENGTH(name)')->value('id');
             })->filter()->unique()->values()->all();
         });
+    }
 
-        $foods = Food::whereIn('id', $ids)->select(self::LIST_COLUMNS)->get()
-            ->sortBy(fn ($f) => array_search($f->id, $ids, true))->values();
+    /**
+     * Vai para o fim o que está cru e ninguém come cru (arroz, feijão, carne, batata).
+     * Frutas e folhas "cruas" continuam no lugar.
+     */
+    private function needsCookingSql(): string
+    {
+        $cooked = ['feijao', 'batata', 'mandioca', 'inhame', 'cara', 'abobora', 'abobrinha', 'berinjela', 'quiabo', 'vagem', 'chuchu', 'jilo', 'brocolis', 'couve flor', 'farinha', 'pao'];
+        $starts = implode(' OR ', array_map(fn (string $w): string => "search_name LIKE '{$w} %'", $cooked));
 
-        return response()->json(['foods' => $this->markFavorites($request->user(), $foods)]);
+        return '(user_id IS NULL '
+            ."AND (CONCAT(' ', search_name, ' ') LIKE '% cru %' OR CONCAT(' ', search_name, ' ') LIKE '% crua %') "
+            ."AND (COALESCE(category, '') NOT IN ('Frutas e derivados', 'Verduras, hortaliças e derivados') OR {$starts}))";
     }
 
     /** Palavras da busca, com radical simples ("cozido"/"cozida" → "cozid"). */

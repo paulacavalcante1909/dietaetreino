@@ -246,7 +246,7 @@ export function CheckinPage() {
         ) : (
           <div>
             <div className="mb-4 flex rounded-2xl bg-soft p-1" role="tablist" aria-label="O que você fez">
-              {([['ficha', 'Treino da ficha'], ['avulso', 'Exercício avulso']] as const).map(([k, l]) => (
+              {([['ficha', 'Treino da ficha'], ['avulso', 'Outro exercício']] as const).map(([k, l]) => (
                 <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className="relative flex-1 rounded-xl py-2.5 text-sm font-semibold">
                   {mode === k && <motion.span layoutId="checkin-mode" className="absolute inset-0 rounded-xl bg-surface shadow-sm" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
                   <span className={`relative ${mode === k ? 'text-link' : 'text-muted'}`}>{l}</span>
@@ -256,7 +256,6 @@ export function CheckinPage() {
 
             {mode === 'avulso' ? (
               <div className="space-y-3">
-                <p className="text-sm font-medium text-muted">O que você fez?</p>
                 {loose.map((i) => (
                   <div key={i.key} className="flex items-center gap-3 rounded-2xl bg-surface p-2 pr-1 shadow-sm">
                     <ExerciseImage image={i.exercise.image} name={i.exercise.name} size={48} animate={false} />
@@ -275,11 +274,10 @@ export function CheckinPage() {
               </div>
             ) : workouts!.length === 0 ? (
               <p className="rounded-2xl bg-soft/70 p-4 text-sm text-muted">
-                Você ainda não tem treinos na ficha. Use <strong>Exercício avulso</strong> ou <Link to="/treinos" className="font-semibold text-link">crie sua ficha</Link>.
+                Você ainda não tem treinos na ficha. Use <strong>Outro exercício</strong> ou <Link to="/treinos" className="font-semibold text-link">crie sua ficha</Link>.
               </p>
             ) : (
               <>
-                <p className="mb-2 text-sm font-medium text-muted">Qual treino você fez?</p>
                 <div className="flex flex-wrap gap-2">
                   {workouts!.map((w) => (
                     <button
@@ -296,14 +294,13 @@ export function CheckinPage() {
                 {workout && workout.items.length === 0 && (
                   <p className="mt-2 text-sm text-muted">Este treino ainda não tem exercícios. <Link to={`/treinos/${workout.id}?editar=1`} className="font-semibold text-link">Adicionar exercícios</Link></p>
                 )}
-                {workout && workout.items.length > 0 && <p className="mt-2 text-xs text-muted">{workout.items.map((i) => i.exercise.name).join(' · ')}</p>}
               </>
             )}
 
             {items.length > 0 && (
               <div className="mt-4 space-y-2">
                 <div className="flex items-center justify-between gap-3 rounded-2xl bg-soft/70 px-4 py-3">
-                  <span className="text-sm font-medium">Quando?</span>
+                  <span className="text-sm font-medium">Quando</span>
                   <span className="flex gap-1.5">
                     {([[false, 'Hoje'], [true, 'Ontem']] as const).map(([v, l]) => (
                       <button key={l} onClick={() => setYesterday(v)} aria-pressed={yesterday === v} className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${yesterday === v ? 'bg-primary text-white' : 'bg-surface text-ink'}`}>
@@ -313,10 +310,7 @@ export function CheckinPage() {
                   </span>
                 </div>
                 <label className="flex items-center justify-between gap-3 rounded-2xl bg-soft/70 px-4 py-3">
-                  <span className="text-sm">
-                    <span className="block font-medium">Duração</span>
-                    <span className="text-xs text-muted">usada para estimar as calorias gastas</span>
-                  </span>
+                  <span className="text-sm font-medium">Duração</span>
                   <span className="flex items-baseline gap-1">
                     <input
                       aria-label="Duração em minutos"
@@ -335,7 +329,7 @@ export function CheckinPage() {
         )}
 
         <div>
-          <p className="mb-2 text-sm font-medium text-muted">Foto do treino <span className="font-normal">(obrigatória)</span></p>
+          <p className="mb-2 text-sm font-medium text-muted">Foto do treino</p>
           <AnimatePresence mode="wait">
             {preview ? (
               <motion.div key="preview" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="relative">

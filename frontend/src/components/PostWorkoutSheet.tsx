@@ -37,7 +37,14 @@ export function PostWorkoutSheet({ open, onClose, onNew, onPosted }: { open: boo
     if (!open) return
     setPicked(null)
     setList(null)
-    api<{ sessions: Postable[] }>('/groups/postable').then((r) => setList(r.sessions)).catch(() => setList([]))
+    api<{ sessions: Postable[] }>('/groups/postable').then((r) => {
+      const open = r.sessions.filter((s) => s.open_ids.length > 0)
+      if (open.length) return setList(open)
+      // Nada para escolher: vai direto registrar um treino
+      onClose()
+      onNew()
+    }).catch(() => setList([]))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   return (
@@ -46,26 +53,13 @@ export function PostWorkoutSheet({ open, onClose, onNew, onPosted }: { open: boo
         <PostStep session={picked} onBack={() => setPicked(null)} onDone={() => { onClose(); onPosted() }} />
       ) : (
         <div className="space-y-3">
-          <button onClick={() => { onClose(); onNew() }} className="flex w-full items-center gap-3 rounded-2xl bg-primary p-3 text-left text-white active:scale-[0.98]">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/20"><Plus className="size-6" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">Registrar treino novo</span>
-              <span className="block text-xs text-white/80">Com foto, já posta nos grupos</span>
-            </span>
-          </button>
-
-          <p className="pt-1 text-sm font-semibold text-muted">Ou escolha um treino feito</p>
+          <Button onClick={() => { onClose(); onNew() }}><Plus className="size-5" /> Novo treino</Button>
           {!list && <div className="h-32 animate-pulse rounded-2xl bg-soft" />}
-          {list?.length === 0 && <p className="rounded-2xl bg-soft p-4 text-center text-sm text-muted">Nenhum treino nos últimos 14 dias.</p>}
           <ul className="space-y-2">
             {list?.map((s) => {
-              const can = s.open_ids.length > 0
-              const status = can
-                ? `Pode entrar em ${s.open_ids.length} ${s.open_ids.length === 1 ? 'grupo' : 'grupos'}${s.photo_url ? '' : ' · falta a foto'}`
-                : s.group_ids.length > 0 ? `✓ Postado em ${s.group_ids.length} ${s.group_ids.length === 1 ? 'grupo' : 'grupos'}` : 'Fora do período dos desafios'
               return (
                 <li key={s.id}>
-                  <button onClick={() => can && setPicked(s)} disabled={!can} className="flex w-full items-center gap-3 rounded-2xl bg-soft p-2 pr-3 text-left active:scale-[0.98] disabled:opacity-60">
+                  <button onClick={() => setPicked(s)} className="flex w-full items-center gap-3 rounded-2xl bg-soft p-2 pr-3 text-left active:scale-[0.98]">
                     {s.photo_url ? (
                       <img src={s.photo_url} alt="" className="size-12 shrink-0 rounded-xl object-cover" />
                     ) : (
@@ -74,9 +68,8 @@ export function PostWorkoutSheet({ open, onClose, onNew, onPosted }: { open: boo
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{s.workout_name}</span>
                       <span className="block truncate text-xs text-muted">{dayLabel(s.date)} · {Math.max(1, Math.round(s.duration_seconds / 60))} min</span>
-                      <span className={`block truncate text-xs ${can ? 'font-semibold text-link' : 'text-muted'}`}>{status}</span>
                     </span>
-                    {can && <ChevronRight className="size-5 shrink-0 text-muted" />}
+                    <ChevronRight className="size-5 shrink-0 text-muted" />
                   </button>
                 </li>
               )
@@ -149,7 +142,6 @@ function PostStep({ session, onBack, onDone }: { session: Postable; onBack: () =
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-link"><Camera className={`size-6 ${uploading ? 'animate-pulse' : ''}`} /></span>
           <span>
             <span className="block font-semibold">{uploading ? 'Enviando foto…' : 'Adicionar foto'}</span>
-            <span className="block text-xs text-muted">Obrigatória · câmera ou galeria</span>
           </span>
         </button>
       )}

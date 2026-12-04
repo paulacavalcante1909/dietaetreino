@@ -27,6 +27,19 @@ class FoodControllerTest extends TestCase
         $this->actingAs($user)->getJson('/api/foods/mine')->assertJsonCount(2, 'foods');
     }
 
+    public function test_search_lists_what_is_ready_to_eat_before_raw_food_that_needs_cooking(): void
+    {
+        $user = User::factory()->create();
+        foreach ([['Feijão, jalo, cru', 'Leguminosas e derivados'], ['Feijão, carioca, cozido', 'Leguminosas e derivados'], ['Tomate, cru', 'Verduras, hortaliças e derivados'], ['Tomate, extrato', 'Verduras, hortaliças e derivados']] as [$name, $category]) {
+            Food::create(['source' => 'taco', 'name' => $name, 'category' => $category, 'base_qty' => 100, 'base_unit' => 'g', 'kcal' => 100, 'carbs' => 1, 'protein' => 1, 'fat' => 1, 'sodium' => 1, 'fiber' => 1]);
+        }
+        $names = fn (string $q): array => array_column($this->actingAs($user)->getJson('/api/foods/search?q='.urlencode($q))->assertOk()->json('foods'), 'name');
+
+        $this->assertSame(['Feijão, carioca, cozido', 'Feijão, jalo, cru'], $names('feijão'));
+        $this->assertSame(['Feijão, jalo, cru'], $names('feijão cru'));
+        $this->assertSame(['Tomate, cru', 'Tomate, extrato'], $names('tomate')); // come-se cru: continua na frente
+    }
+
     public function test_recent_also_lists_recently_used_ready_meals_in_order_of_use(): void
     {
         $user = User::factory()->create();

@@ -169,11 +169,10 @@ export function FoodFormPage() {
         {/* Ler a tabela nutricional por foto */}
         <input ref={photoInput} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && readLabel(e.target.files[0])} />
         {ai?.available && (fromPhoto ? (
-          <div className="flex items-start gap-3 rounded-2xl bg-soft px-4 py-3">
-            <Sparkles className="mt-0.5 size-5 shrink-0 text-link" />
+          <div className="flex items-center gap-3 rounded-2xl bg-soft px-4 py-3">
+            <Sparkles className="size-5 shrink-0 text-link" />
             <div className="min-w-0 flex-1 text-sm">
-              <p className="font-semibold">Preenchido pela foto</p>
-              <p className="text-muted">Confira os valores com o rótulo antes de cadastrar.</p>
+              <p className="font-semibold">Confira com o rótulo</p>
             </div>
             <button type="button" onClick={() => photoInput.current?.click()} disabled={reading} className="shrink-0 text-sm font-semibold text-link">
               {reading ? 'Lendo…' : 'Ler de novo'}
@@ -190,8 +189,7 @@ export function FoodFormPage() {
               <Camera className={`size-5 ${reading ? 'animate-pulse' : ''}`} />
             </span>
             <span className="min-w-0">
-              <span className="block font-semibold">{reading ? 'Lendo a tabela…' : 'Ler tabela pela foto'}</span>
-              <span className="block text-xs text-muted">{reading ? 'Leva alguns segundos' : 'Tire uma foto da tabela nutricional e os valores são preenchidos'}</span>
+              <span className="block font-semibold">{reading ? 'Lendo a tabela…' : 'Fotografar a tabela nutricional'}</span>
             </span>
           </button>
         ))}
@@ -203,9 +201,8 @@ export function FoodFormPage() {
         </div>
 
         <div className="rounded-2xl bg-soft p-4">
-          <p className="mb-3 text-sm font-semibold">Informação nutricional por</p>
           <div className="flex gap-3">
-            <Field label="Quantidade" name="base_qty" inputMode="decimal" required className="flex-1" value={form.base_qty} onChange={(e) => set('base_qty', decimal(e.target.value))} error={error?.field('base_qty')} />
+            <Field label="Porção do rótulo" name="base_qty" inputMode="decimal" required className="flex-1" value={form.base_qty} onChange={(e) => set('base_qty', decimal(e.target.value))} error={error?.field('base_qty')} />
             <div className="w-32">
               <span className="mb-1.5 block text-sm font-medium text-muted">Unidade</span>
               <div className="flex h-12 rounded-2xl bg-surface p-1">
@@ -217,7 +214,6 @@ export function FoodFormPage() {
               </div>
             </div>
           </div>
-          <p className="mt-2 text-xs text-muted">Dica: copie a “porção” do rótulo (ex.: 30 g) e os valores dessa porção.</p>
         </div>
 
         <div className="grid grid-cols-2 gap-3">

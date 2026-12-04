@@ -62,10 +62,7 @@ export function FirstSteps({ day }: { day: DayData }) {
   return (
     <Card className="!p-4">
       <div className="mb-3 flex items-center justify-between">
-        <div>
-          <p className="font-bold">Comece por aqui</p>
-          <p className="text-xs text-muted">{doneCount} de {steps.length} {steps.length === 1 ? 'feito' : 'feitos'}</p>
-        </div>
+        <p className="font-bold">Comece por aqui</p>
         <button onClick={hide} aria-label="Fechar o guia de primeiros passos" className="flex size-9 items-center justify-center rounded-full text-muted active:bg-soft">
           <X className="size-5" />
         </button>

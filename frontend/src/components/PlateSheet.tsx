@@ -1,7 +1,8 @@
 import { motion } from 'framer-motion'
 import { Pencil, Plus, X } from 'lucide-react'
 import { plateKcal, plateMacros, plateName, plateQtyLabel, type PlateItem } from '../lib/plate'
-import { fmt, fmtKcal } from './Ring'
+import { MacroWords } from './NutrientBreakdown'
+import { fmtKcal } from './Ring'
 import { Sheet } from './Sheet'
 import { Button } from './ui'
 
@@ -26,11 +27,11 @@ export function PlateSheet({ open, onClose, items, mealName, saveAsRecipe, onSav
   const total = items.reduce((a, i) => a + plateKcal(i), 0)
   const m = plateMacros(items)
   return (
-    <Sheet open={open && items.length > 0} onClose={onClose} title={`Seu prato · ${mealName}`}>
+    <Sheet open={open && items.length > 0} onClose={onClose} title={mealName}>
       <div className="space-y-4">
-        <div className="-mt-1 flex items-baseline justify-between gap-3">
+        <div className="-mt-1">
           <p className="text-3xl font-extrabold">{fmtKcal(total)} <span className="text-base font-semibold text-muted">kcal</span></p>
-          <p className="flex gap-2.5 text-xs font-medium text-muted"><span>C {fmt(m.carbs)}g</span><span>P {fmt(m.protein)}g</span><span>G {fmt(m.fat)}g</span></p>
+          <MacroWords {...m} />
         </div>
 
         <ul className="divide-y divide-line rounded-2xl bg-soft">
@@ -51,15 +52,12 @@ export function PlateSheet({ open, onClose, items, mealName, saveAsRecipe, onSav
         </ul>
 
         <button onClick={onAddMore} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line text-sm font-bold text-link active:bg-soft">
-          <Plus className="size-5" /> Adicionar mais alimentos
+          <Plus className="size-5" /> Outro alimento
         </button>
 
         {/* Também guardar como refeição completa (o nome é pedido ao registrar) */}
         <button type="button" role="switch" aria-checked={saveAsRecipe} onClick={() => onSaveAsRecipe(!saveAsRecipe)} className="flex w-full items-center justify-between gap-4 px-1 text-left">
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold">Salvar como refeição completa</span>
-            <span className="block text-xs text-muted">Repita tudo com um toque depois</span>
-          </span>
+          <span className="text-sm font-semibold">Salvar para repetir depois</span>
           <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${saveAsRecipe ? 'bg-primary' : 'bg-line'}`}>
             <motion.span layout transition={{ type: 'spring', stiffness: 600, damping: 35 }} className={`absolute top-1 size-5 rounded-full bg-white shadow ${saveAsRecipe ? 'right-1' : 'left-1'}`} />
           </span>
@@ -67,9 +65,9 @@ export function PlateSheet({ open, onClose, items, mealName, saveAsRecipe, onSav
 
         {/* Sempre à vista, mesmo com o prato cheio */}
         <div className="sticky bottom-0 -mx-5 bg-surface px-5 pt-2">
-          <Button onClick={onRegister} loading={registering}>Registrar refeição</Button>
+          <Button onClick={onRegister} loading={registering}>Registrar</Button>
         </div>
-        <button onClick={onClear} className="w-full text-center text-sm font-semibold text-muted">Limpar prato</button>
+        <button onClick={onClear} className="w-full text-center text-sm font-semibold text-muted">Limpar</button>
       </div>
     </Sheet>
   )

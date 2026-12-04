@@ -190,7 +190,6 @@ export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPho
             <button onClick={() => setPicking(true)} className="mt-3 w-full rounded-2xl border-2 border-dashed border-line py-4 text-sm font-semibold text-link">
               + Incluir exercício
             </button>
-            <p className="mt-3 text-center text-xs text-muted">As calorias gastas são recalculadas ao salvar.</p>
           </div>
 
           <div style={{ bottom: bottomInset }} className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/90 backdrop-blur-lg">

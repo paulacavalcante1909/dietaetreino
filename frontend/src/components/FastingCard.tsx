@@ -26,12 +26,9 @@ export function FastingCard() {
   // Escolheu Jejum no primeiro acesso ou em Ajustes, mas ainda não ativou: convida
   if (data && !data.settings.enabled && chosen) {
     return (
-      <Link to="/jejum" className="flex items-center gap-4 rounded-[var(--radius-card)] bg-surface p-4 shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)] active:scale-[0.99]">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-soft text-link"><Hourglass className="size-5" /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-bold">Ative seu jejum</span>
-          <span className="block text-sm text-muted">Escolha o plano (12:12, 16:8…). Ele começa e termina sozinho.</span>
-        </span>
+      <Link to="/jejum" className="flex items-center gap-3 rounded-[var(--radius-card)] bg-surface px-4 py-3 shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)] active:scale-[0.99]">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-soft text-link"><Hourglass className="size-5" /></span>
+        <span className="min-w-0 flex-1 font-bold">Começar o jejum</span>
         <ChevronRight className="size-5 shrink-0 text-muted" />
       </Link>
     )
@@ -56,14 +53,13 @@ export function FastingCard() {
             <span className="block text-xs font-semibold text-muted">{done ? 'Meta de jejum batida 🎉' : 'Em jejum'}</span>
             <span className="block font-display text-xl font-semibold">{duration(st.elapsed_minutes)}</span>
             <span className="block truncate text-xs text-muted">
-              {done ? (st.window_open ? 'janela aberta: pode comer' : `meta de ${st.target_hours} h`) : `meta de ${st.target_hours} h · ${clockOf(st.goal_at)}`}
+              {done ? (st.window_open ? 'pode comer' : `meta de ${st.target_hours} h`) : `meta de ${st.target_hours} h · ${clockOf(st.goal_at)}`}
             </span>
           </>
         ) : (
           <>
-            <span className="block text-xs font-semibold text-muted">Janela de alimentação</span>
-            <span className="block font-display text-xl font-semibold">Aberta até {clockOf(st.window_end)}</span>
-            <span className="block truncate text-xs text-muted">O jejum começa sozinho no último registro</span>
+            <span className="block text-xs font-semibold text-muted">Pode comer</span>
+            <span className="block font-display text-xl font-semibold">até {clockOf(st.window_end)}</span>
           </>
         )}
       </span>

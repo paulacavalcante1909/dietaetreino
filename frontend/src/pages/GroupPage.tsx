@@ -1,8 +1,10 @@
 import { motion } from 'framer-motion'
-import { Copy, Flag, Flame, LogOut, MessageCircle, MoreHorizontal, Route, Send, Share2, Timer, Trash2, UserMinus } from 'lucide-react'
+import { Camera, Copy, Flag, Flame, LogOut, MessageCircle, MoreHorizontal, Route, Send, Share2, Timer, Trash2, UserMinus, UserPlus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ask } from '../components/Dialog'
+import { reopenTrainOnReturn } from '../components/Layout'
+import { PostWorkoutSheet } from '../components/PostWorkoutSheet'
 import { Sheet } from '../components/Sheet'
 import { useToast } from '../components/Toast'
 import { UserAvatar } from '../components/UserAvatar'
@@ -25,6 +27,8 @@ export function GroupPage() {
   const tab = (TABS.find((t) => t[0] === params.get('aba'))?.[0] ?? 'placar') as Tab
   const [group, setGroup] = useState<GroupDetail | null>(null)
   const [period, setPeriod] = useState<'all' | 'month'>('month')
+  const [posting, setPosting] = useState(false)
+  const [feedKey, setFeedKey] = useState(0)
 
   const load = useCallback(() => {
     api<{ group: GroupDetail }>(`/groups/${id}${period === 'month' ? '?periodo=mes' : ''}`)
@@ -38,10 +42,11 @@ export function GroupPage() {
   useEffect(load, [load])
 
   if (!group) return <Spinner />
+  const invite = () => shareInvite(group, toast)
   const setTab = (t: Tab) => setParams({ aba: t }, { replace: true })
 
   return (
-    <div className="safe-top mx-auto max-w-lg px-5 pt-4 pb-10">
+    <div className="safe-top mx-auto max-w-lg px-5 pt-4 pb-28">
       <header className="mb-4 flex items-center gap-3">
         <BackButton onClick={() => navigate('/grupos')} />
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-soft text-xl">{group.emoji}</span>
@@ -49,6 +54,9 @@ export function GroupPage() {
           <h1 className="truncate text-lg leading-tight font-bold">{group.name}</h1>
           <p className="truncate text-xs text-muted">{group.status === 'ended' ? 'Desafio encerrado' : group.status === 'upcoming' ? `Começa em ${periodLabel(group).split(' – ')[0]}` : periodLabel(group)}</p>
         </div>
+        <button onClick={invite} aria-label="Convidar para o grupo" className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full bg-soft text-link active:scale-90">
+          <UserPlus className="size-5" />
+        </button>
       </header>
 
       <div className="mb-4 flex justify-center gap-8 border-b border-line" role="tablist">
@@ -60,16 +68,38 @@ export function GroupPage() {
         ))}
       </div>
 
-      {tab === 'placar' && <Board group={group} period={period} setPeriod={setPeriod} />}
-      {tab === 'treinos' && <Feed group={group} onChanged={load} />}
+      {tab === 'placar' && <Board group={group} period={period} setPeriod={setPeriod} onInvite={invite} />}
+      {tab === 'treinos' && <Feed key={feedKey} group={group} onChanged={load} />}
       {tab === 'sobre' && <About group={group} onChanged={load} />}
+
+      {/* Postar está sempre a um toque */}
+      {tab !== 'sobre' && group.status === 'active' && (
+        <div className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/90 backdrop-blur-lg">
+          <div className="mx-auto max-w-lg px-5 py-3">
+            <Button onClick={() => setPosting(true)}><Camera className="size-5" /> Postar treino</Button>
+          </div>
+        </div>
+      )}
+      <PostWorkoutSheet
+        open={posting}
+        onClose={() => setPosting(false)}
+        onNew={() => {
+          reopenTrainOnReturn()
+          navigate('/grupos')
+        }}
+        onPosted={() => {
+          load()
+          setFeedKey((k) => k + 1)
+          setTab('treinos')
+        }}
+      />
     </div>
   )
 }
 
 // ------------------------------------------------------------------ Placar
 
-function Board({ group, period, setPeriod }: { group: GroupDetail; period: 'all' | 'month'; setPeriod: (p: 'all' | 'month') => void }) {
+function Board({ group, period, setPeriod, onInvite }: { group: GroupDetail; period: 'all' | 'month'; setPeriod: (p: 'all' | 'month') => void; onInvite: () => void }) {
   const me = group.me
 
   return (
@@ -84,27 +114,34 @@ function Board({ group, period, setPeriod }: { group: GroupDetail; period: 'all'
         </div>
       )}
 
-      {me && me.points === 0 && (
-        <div className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">
-          <strong className="text-link">Você ainda não pontuou.</strong> <span className="text-muted">Ao terminar um treino, compartilhe com foto neste grupo.</span>
-        </div>
-      )}
-      {me && me.points > 0 && (
-        <div className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">
-          <strong className="text-link">Você está em {me.position}º</strong> com {me.points} {me.points === 1 ? 'ponto' : 'pontos'}
-          {me.gap !== null && me.gap >= 0 && <span className="text-muted"> · {me.gap === 0 ? 'empatada com quem está à frente' : `faltam ${me.gap} para o ${me.position - 1}º`}</span>}
-          {me.position === 1 && me.points > 0 && <span className="text-muted"> · na liderança! 👑</span>}
-        </div>
-      )}
+      {group.status === 'active' && me && <p className="text-center font-bold text-link">{cheer(group)}</p>}
 
       <ul className="space-y-2">
         {group.board.map((r) => (
           <BoardCard key={r.user.id} row={r} mine={r.user.id === me?.user.id} />
         ))}
       </ul>
-      <p className="text-center text-xs text-muted">{scoringLabel(group.scoring, group.min_minutes)} · só vale treino com foto.</p>
+      {group.board.length === 1 && <Button variant="ghost" onClick={onInvite}><UserPlus className="size-5" /> Convidar a galera</Button>}
     </div>
   )
+}
+
+/** Uma frase que puxa para o próximo treino: quem está logo à frente e quanto falta */
+function cheer(group: GroupDetail) {
+  const me = group.me!
+  if (me.points === 0) return 'Poste um treino e entre no placar 💪'
+  if (me.position === 1) return group.board.length > 1 ? 'Você está na frente 👑' : 'Primeiro ponto garantido 🔥'
+  const ahead = group.board.filter((r) => r.points > me.points).pop()
+  if (!ahead) return 'Mais um treino e você passa na frente 🔥'
+  const gap = ahead.points - me.points
+  return `${gap === 1 ? 'Falta 1 ponto' : `Faltam ${gap} pontos`} para alcançar ${ahead.user.name.split(' ')[0]} 🔥`
+}
+
+async function shareInvite(group: GroupDetail, toast: ReturnType<typeof useToast>) {
+  const url = inviteLink(group.code)
+  if (navigator.share) return navigator.share({ title: group.name, text: `Bora treinar junto? Entra no meu grupo "${group.name}" no Dieta & Treino ${group.emoji}`, url }).catch(() => {})
+  await navigator.clipboard?.writeText(url).catch(() => {})
+  toast({ text: 'Link copiado ✓' })
 }
 
 /** Barra do desafio: em que dia está e quantos faltam (grupo sem fim: o mês do placar) */
@@ -144,15 +181,9 @@ function ChallengeProgress({ group }: { group: GroupDetail }) {
       <div className="h-3 overflow-hidden rounded-full bg-soft" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={Math.min(Math.max(current, 0), total)} aria-label={title}>
         <motion.div className="h-full rounded-full bg-gradient-to-r from-orchid to-primary" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} />
       </div>
-      <div className="mt-1.5 flex justify-between text-xs text-muted">
-        <span>{fmtDay(start)}</span>
-        <span>{fmtDay(end)}</span>
-      </div>
     </div>
   )
 }
-
-const fmtDay = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '')
 
 const RING = ['ring-amber-400', 'ring-slate-300', 'ring-orange-400']
 
@@ -168,7 +199,6 @@ function BoardCard({ row, mine }: { row: BoardRow; mine: boolean }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-bold">{row.user.name}{mine && <span className="font-normal text-muted"> (você)</span>}</span>
-        {row.position === 1 && row.points > 0 && <span className="block text-xs font-semibold text-link">Liderando 👑</span>}
       </span>
       <span className="text-right">
         <span className="block font-display text-2xl leading-none font-semibold">{row.points}</span>
@@ -219,7 +249,7 @@ function Feed({ group, onChanged }: { group: GroupDetail; onChanged: () => void 
   }
 
   if (!posts) return <div className="h-64 animate-pulse rounded-2xl bg-soft" />
-  if (posts.length === 0) return <EmptyState title="Nenhum treino ainda" text="Ao registrar um treino com foto, deixe este grupo marcado em “Postar nos grupos”." />
+  if (posts.length === 0) return <EmptyState title="Nenhum treino ainda" text="Poste o primeiro! 💪" />
 
   return (
     <div className="space-y-4">
@@ -372,11 +402,7 @@ function About({ group, onChanged }: { group: GroupDetail; onChanged: () => void
     onChanged()
   }
 
-  const share = async () => {
-    const text = `Bora treinar junto? Entra no meu grupo "${group.name}" no Dieta & Treino ${group.emoji}`
-    if (navigator.share) await navigator.share({ title: group.name, text, url: link }).catch(() => {})
-    else copy()
-  }
+  const share = () => shareInvite(group, toast)
   const copy = async () => {
     await navigator.clipboard?.writeText(link).catch(() => {})
     toast({ text: 'Link copiado ✓' })
@@ -418,10 +444,10 @@ function About({ group, onChanged }: { group: GroupDetail; onChanged: () => void
       <section>
         <h2 className="mb-2 px-1 text-xs font-bold tracking-wider text-muted uppercase">Regras</h2>
         <ul className="space-y-1.5 rounded-2xl bg-soft p-4 text-sm">
-          <li>📅 {group.ends_on ? periodLabel(group) : 'Sem data para acabar (placar do mês e geral)'}</li>
+          <li>📅 {group.ends_on ? periodLabel(group) : 'Sem data para acabar'}</li>
           <li>📸 Só vale treino <strong>com foto</strong></li>
           <li>🏅 <strong>{scoringLabel(group.scoring, group.min_minutes)}</strong></li>
-          <li>🔒 No grupo aparecem só os treinos postados: alimentação, peso e jejum nunca</li>
+          <li>🔒 O grupo só vê os treinos que você postar</li>
         </ul>
         {group.description && <p className="mt-2 px-1 text-sm text-muted">{group.description}</p>}
       </section>
@@ -429,14 +455,13 @@ function About({ group, onChanged }: { group: GroupDetail; onChanged: () => void
       {/* Só a dona: regra de pontos (o placar recalcula na hora) */}
       {owner && (
         <section>
-          <h2 className="mb-2 px-1 text-xs font-bold tracking-wider text-muted uppercase">Regra de pontos</h2>
+          <h2 className="mb-2 px-1 text-xs font-bold tracking-wider text-muted uppercase">Pontos</h2>
           <div className="space-y-2 rounded-2xl bg-soft p-3">
             <div className="flex gap-1 rounded-xl bg-surface p-1">
-              {([['day', '1 por dia'], ['workout', 'Cada treino conta']] as const).map(([k, l]) => (
+              {([['day', '1 por dia'], ['workout', '1 por treino']] as const).map(([k, l]) => (
                 <button key={k} onClick={() => setScoring(k)} aria-pressed={group.scoring === k} className={`h-10 flex-1 rounded-lg text-sm font-semibold ${group.scoring === k ? 'bg-primary text-white' : 'text-muted'}`}>{l}</button>
               ))}
             </div>
-            <p className="px-1 text-xs text-muted">{group.scoring === 'day' ? 'Vários treinos no mesmo dia valem 1 ponto.' : 'Musculação de manhã + corrida à noite = 2 pontos.'} Mudar recalcula o placar.</p>
           </div>
         </section>
       )}

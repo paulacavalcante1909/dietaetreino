@@ -1,9 +1,8 @@
-import { motion, Reorder } from 'framer-motion'
+import { Reorder } from 'framer-motion'
 import { HoldToDragItem } from '../components/HoldToDrag'
 import { Calendar, CheckCircle2, ChevronRight, CloudUpload, Flame, LayoutList, Pencil, Play, Plus, Trophy, Zap } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ExerciseImage } from '../components/ExerciseImage'
 import { Ring } from '../components/Ring'
 import { openTrain } from '../components/Layout'
 import { ImportWorkoutButton } from '../components/ImportWorkoutButton'
@@ -85,7 +84,7 @@ export function WorkoutsPage() {
       {pending > 0 && (
         <p className="flex items-center gap-2 rounded-2xl bg-soft px-4 py-3 text-sm">
           <CloudUpload className="size-4 shrink-0 text-link" />
-          {pending === 1 ? '1 envio pendente' : `${pending} envios pendentes`}: vai sozinho quando a internet voltar.
+          {pending === 1 ? '1 envio pendente' : `${pending} envios pendentes`}
         </p>
       )}
 
@@ -172,7 +171,7 @@ export function WorkoutsPage() {
       {!workouts && <div className="h-32 animate-pulse rounded-2xl bg-soft" />}
       {workouts?.length === 0 && (
         <Card>
-          <EmptyState title="Monte sua ficha" text="Crie o Treino A, B, C… com exercícios da biblioteca. Ou treine sem ficha com um exercício avulso.">
+          <EmptyState title="Monte sua ficha">
             <div className="w-full space-y-2">
               <ImportWorkoutButton />
               <Button onClick={() => navigate('/treinos/fichas-prontas')}>
@@ -190,36 +189,22 @@ export function WorkoutsPage() {
         <Reorder.Group axis="y" values={workouts} onReorder={setWorkouts} className="space-y-2">
           {workouts.map((w) => (
             <HoldToDragItem key={w.id} value={w} onDragEnd={saveOrder}>
-              <div className="overflow-hidden rounded-[var(--radius-card)] bg-surface shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)]">
-                <motion.button onClick={() => navigate(`/treinos/${w.id}`)} whileTap={{ scale: 0.98 }} className="flex w-full items-center gap-3 p-3 text-left">
-                  <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orchid to-primary text-lg font-extrabold text-white">
-                    {letter(w.name)}
-                  </div>
+              <div className="flex items-center rounded-[var(--radius-card)] bg-surface pr-3 shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)]">
+                <button onClick={() => navigate(`/treinos/${w.id}`)} className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left active:opacity-70">
+                  <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orchid to-primary text-lg font-extrabold text-white">{letter(w.name)}</div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-bold">{w.name}</p>
-                    <p className="truncate text-sm text-muted">
-                      {w.items.length} {w.items.length === 1 ? 'exercício' : 'exercícios'}
-                    </p>
-                    {w.last_done_on === isoDate() && (
-                      <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-orchid/15 px-2 py-0.5 text-xs font-bold text-link">
-                        <CheckCircle2 className="size-3.5" /> Feito hoje
-                      </span>
+                    <p className="line-clamp-2 leading-snug font-bold">{w.name}</p>
+                    {w.last_done_on === isoDate() ? (
+                      <p className="flex items-center gap-1 text-sm font-semibold text-link"><CheckCircle2 className="size-4" /> Feito hoje</p>
+                    ) : (
+                      <p className="text-sm text-muted">{w.items.length} {w.items.length === 1 ? 'exercício' : 'exercícios'}</p>
                     )}
                   </div>
-                  <div className="flex -space-x-3">
-                    {w.items.slice(0, 3).map((i) => (
-                      <div key={i.id} className="rounded-2xl ring-2 ring-surface">
-                        <ExerciseImage image={i.exercise.image} name={i.exercise.name} size={36} animate={false} />
-                      </div>
-                    ))}
-                  </div>
-                </motion.button>
+                </button>
                 {w.items.length > 0 && (
-                  <div className="px-3 pb-3">
-                    <Link to={`/treinos/${w.id}/iniciar`} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-soft font-bold text-link active:scale-[0.98]">
-                      <Play className="size-4 fill-current" /> {running?.workoutId === w.id ? 'Continuar treino' : 'Iniciar treino'}
-                    </Link>
-                  </div>
+                  <Link to={`/treinos/${w.id}/iniciar`} aria-label={`${running?.workoutId === w.id ? 'Continuar' : 'Iniciar'} ${w.name}`} className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/15 text-link active:scale-90">
+                    <Play className="size-5 fill-current" />
+                  </Link>
                 )}
               </div>
             </HoldToDragItem>
@@ -230,12 +215,14 @@ export function WorkoutsPage() {
       {workouts && workouts.length > 0 && (
         <div className="space-y-2">
           <ImportWorkoutButton />
-          <Button variant="ghost" onClick={create} loading={creating}>
-            <Plus className="size-5" /> Novo treino
-          </Button>
-          <Button variant="ghost" onClick={() => navigate('/treinos/fichas-prontas')}>
-            <LayoutList className="size-5" /> Usar uma ficha pronta
-          </Button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="ghost" onClick={create} loading={creating}>
+              <Plus className="size-5" /> Novo treino
+            </Button>
+            <Button variant="ghost" onClick={() => navigate('/treinos/fichas-prontas')} className="!px-2">
+              <LayoutList className="size-5" /> Fichas prontas
+            </Button>
+          </div>
         </div>
       )}
 

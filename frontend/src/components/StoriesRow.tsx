@@ -79,7 +79,7 @@ export function StoriesRow() {
             </button>
           )
         })}
-        {stories?.length === 0 && <p className="self-center text-xs text-muted">Os treinos postados aparecem aqui como stories por 24 h.</p>}
+        {stories?.length === 0 && <p className="self-center text-xs text-muted">Poste o treino de hoje 💪</p>}
       </div>
 
       <AnimatePresence>

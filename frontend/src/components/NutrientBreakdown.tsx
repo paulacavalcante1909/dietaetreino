@@ -14,6 +14,17 @@ export const NUTRIENTS: { key: NutrientKey; label: string; short: string; unit: 
 
 export type FoodNutrients = { name: string } & Record<NutrientKey, number>
 
+/** Macros por extenso, sem siglas: "Carbo 57 g   Proteína 24 g   Gordura 19 g" */
+export function MacroWords({ carbs, protein, fat, className = '' }: { carbs: number; protein: number; fat: number; className?: string }) {
+  return (
+    <p className={`flex flex-wrap gap-x-3 text-xs text-muted ${className}`}>
+      <span>Carbo {fmtKcal(carbs)} g</span>
+      <span>Proteína {fmtKcal(protein)} g</span>
+      <span>Gordura {fmtKcal(fat)} g</span>
+    </p>
+  )
+}
+
 export const fmtAmount = (v: number, unit: string) => (unit === 'g' ? `${fmt(v)} g` : `${fmtKcal(v)} ${unit}`)
 
 /**

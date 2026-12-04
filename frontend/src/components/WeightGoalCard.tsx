@@ -23,7 +23,6 @@ export function WeightGoalCard({ data, onChanged }: { data: WeightGoalData; onCh
           <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-link"><Target className="size-5" /></span>
           <span>
             <span className="block font-bold">Definir meta de peso</span>
-            <span className="block text-sm text-muted">Ex.: 60 kg até janeiro. Eu digo se você está no caminho.</span>
           </span>
         </button>
         <GoalSheet open={editing} current={data.current_kg} onClose={() => setEditing(false)} onSaved={onChanged} />
@@ -77,7 +76,6 @@ export function WeightGoalCard({ data, onChanged }: { data: WeightGoalData; onCh
       <div className="h-3 overflow-hidden rounded-full bg-soft" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <div className="h-full rounded-full bg-gradient-to-r from-orchid to-primary transition-all" style={{ width: `${Math.max(pct, 2)}%` }} />
       </div>
-      <p className="mt-1 text-xs text-muted">de {kg(goal.start_kg)} kg ({dateBr(goal.start_date)}) · hoje {kg(status.current_kg)} kg (tendência)</p>
 
       {/* Veredito */}
       <div className={`mt-4 rounded-2xl p-3 ${status.verdict === 'on_track' || status.verdict === 'reached' ? 'bg-primary/10' : 'bg-soft'}`}>
@@ -93,10 +91,10 @@ export function WeightGoalCard({ data, onChanged }: { data: WeightGoalData; onCh
           <p className="mt-2 text-sm">Pode comer <strong>~{Math.abs(status.kcal_day)} kcal {status.kcal_day > 0 ? 'a mais' : 'a menos'} por dia</strong> e ainda chegar na meta.</p>
         )}
         {status.verdict === 'few_data' && (
-          <p className="mt-2 text-xs text-muted">Esta semana: {status.weigh_ins} {status.weigh_ins === 1 ? 'pesagem' : 'pesagens'} em 2 semanas{has('food') ? ` · refeições registradas em ${status.logged_days} de 7 dias` : ''}.</p>
+          <p className="mt-2 text-xs text-muted">{status.weigh_ins} {status.weigh_ins === 1 ? 'pesagem' : 'pesagens'} em 2 semanas</p>
         )}
         {status.suggested_kcal && has('food') && (
-          <Button variant="ghost" className="mt-3" onClick={applyKcal}>Ajustar minha meta de calorias para {status.suggested_kcal} kcal</Button>
+          <Button variant="ghost" className="mt-3" onClick={applyKcal}>Mudar meta para {status.suggested_kcal} kcal</Button>
         )}
       </div>
 
@@ -157,9 +155,9 @@ function GoalSheet({ open, current, initial, onClose, onSaved }: { open: boolean
     <Sheet open={open} onClose={onClose} title="Meta de peso">
       <div className="space-y-4">
         {current === null ? (
-          <Alert>Registre seu peso de hoje primeiro, para eu calcular o caminho.</Alert>
+          <Alert>Registre seu peso de hoje primeiro.</Alert>
         ) : (
-          <p className="text-sm text-muted">Hoje: <strong className="text-ink">{kg(current)} kg</strong> (tendência)</p>
+          <p className="text-sm text-muted">Hoje: <strong className="text-ink">{kg(current)} kg</strong></p>
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="Quero chegar a" name="target_kg" inputMode="decimal" suffix="kg" placeholder="ex.: 60" value={target} onChange={(e) => setTarget(e.target.value.replace(/[^\d.,]/g, ''))} />
@@ -171,7 +169,7 @@ function GoalSheet({ open, current, initial, onClose, onSaved }: { open: boolean
         {plan && levelInfo && (
           <div className="space-y-2 rounded-2xl bg-soft p-4 text-sm">
             <p><strong>{signedKg(plan.delta_kg)} kg</strong> em {plan.weeks >= 2 ? `${Math.round(plan.weeks)} semanas` : `${Math.round(plan.weeks * 7)} dias`} · ~{kg(Math.abs(plan.rate_kg_week))} kg por semana</p>
-            <p>Isso pede <strong>~{Math.abs(plan.kcal_day)} kcal {plan.kcal_day < 0 ? 'a menos' : 'a mais'} por dia</strong> do que você gasta.</p>
+            <p><strong>~{Math.abs(plan.kcal_day)} kcal {plan.kcal_day < 0 ? 'abaixo' : 'acima'}</strong> do seu gasto por dia</p>
             <p className="font-semibold">{levelInfo[0]} {levelInfo[1]}</p>
             {plan.level === 'no' && plan.suggested_date && (
               <button onClick={() => setDate(plan.suggested_date!)} className="font-semibold text-link">Usar uma data realista: {dateBr(plan.suggested_date)}</button>
@@ -180,7 +178,7 @@ function GoalSheet({ open, current, initial, onClose, onSaved }: { open: boolean
           </div>
         )}
 
-        <p className="text-xs text-muted">Gestantes, menores de 18 anos e quem usa caneta para emagrecer: converse com seu médico antes.</p>
+        <p className="text-xs text-muted">Gestantes, menores de 18 e quem usa caneta para emagrecer: fale antes com seu médico.</p>
         <Button onClick={save} loading={saving} disabled={!plan || plan.below_healthy || current === null}>Salvar meta</Button>
       </div>
     </Sheet>

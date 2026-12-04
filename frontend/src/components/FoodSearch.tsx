@@ -270,7 +270,7 @@ export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, rese
               {results && results.length > 0 && <FoodList foods={results} onPick={(f) => onPickFood({ id: f.id })} onToggleFavorite={toggleFavorite} />}
               {notFound && (
                 <div className="rounded-[var(--radius-card)] bg-surface p-4 text-center shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)]">
-                  <p className="text-sm text-muted">Não encontramos “{q}” na nossa base{off && off.length > 0 ? '. Veja os produtos de marca abaixo ou cadastre.' : '.'}</p>
+                  <p className="text-sm text-muted">Não encontramos “{q}”</p>
                   {onCreateFood && (
                     <button onClick={() => onCreateFood(q)} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-soft text-sm font-bold text-link active:scale-[0.98]">
                       <Plus className="size-4" /> Cadastrar “{q}”
@@ -279,7 +279,7 @@ export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, rese
                 </div>
               )}
               {q.length >= 3 && (
-                <Section title="Produtos de marca · Open Food Facts">
+                <Section title="Produtos de marca">
                   {offLoading && !off && <ListSkeleton rows={3} />}
                   {off && off.length === 0 && <p className="px-1 text-sm text-muted">Nenhum produto encontrado.</p>}
                   {off && off.length > 0 && (
@@ -334,7 +334,7 @@ export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, rese
                   <FoodList foods={sections.common} onPick={(f) => onPickFood({ id: f.id })} onToggleFavorite={toggleFavorite} />
                 </Section>
               )}
-              {nothing && <p className="py-6 text-center text-sm text-muted">Busque um alimento acima ou leia o código de barras.</p>}
+              {nothing && <p className="py-6 text-center text-sm text-muted">Busque um alimento.</p>}
             </div>
           )}
         </motion.div>
@@ -376,7 +376,7 @@ function FoodList({ foods, onPick, onToggleFavorite, showLast = false }: {
                 <p className="truncate text-xs text-muted">
                   {last
                     ? `${f.last!.unit_label.includes('(') ? `${f.last!.quantity} × ${f.last!.unit_label.replace(/^1\s+/, '')}` : `${f.last!.quantity} ${f.last!.unit_label}`} da última vez`
-                    : `${f.brand ? `${f.brand} · ` : ''}${baseLabel(f)} · ${f.user_id ? 'meu' : f.source === 'taco' ? 'TACO' : 'Open Food Facts'}`}
+                    : `${f.brand ? `${f.brand} · ` : ''}${baseLabel(f)}`}
                 </p>
               </div>
               <span className="shrink-0 text-sm font-semibold text-ink">{fmtKcal(last ? f.last!.kcal : f.kcal)} kcal</span>
@@ -401,7 +401,7 @@ function RecipeList({ recipes, filtered, onPick }: { recipes: RecipeSummary[] | 
   if (!recipes.length)
     return (
       <p className="py-6 text-center text-sm text-muted">
-        {filtered ? 'Nenhuma refeição completa com esse nome.' : 'Salve combinações que você repete (ex.: “Café padrão”) e registre com um toque.'}
+        {filtered ? 'Nenhuma refeição completa com esse nome.' : 'Salve o que você sempre come junto.'}
       </p>
     )
   return (

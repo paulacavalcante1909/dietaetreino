@@ -114,7 +114,6 @@ export function RecipeEditorPage() {
               ))}
             </div>
           </div>
-          <p className="mt-1.5 text-xs text-muted">Use ml para bebidas, como vitaminas e sucos.</p>
         </div>
 
         <Card className="!p-4">

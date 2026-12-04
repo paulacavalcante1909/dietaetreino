@@ -11,7 +11,7 @@ import { clockOf, duration, PLAN_INFO, windowEnd, type FastingData } from '../li
 
 const WD = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
 
-/** Quem não deve fazer sem orientação (mostrado antes de ativar e sempre acessível depois) */
+/** Quem precisa de orientação (mostrado antes de ativar e sempre acessível depois) */
 function SafetyList() {
   return (
     <ul className="space-y-1.5 text-sm">
@@ -69,7 +69,7 @@ export function FastingPage() {
 
   const enable = async () => {
     setBusy(true)
-    if (await save({ enabled: true, accept: accepted || undefined, plan, window_start: start })) toast({ text: 'Jejum ativado ✓ Ele começa sozinho no seu último registro.' })
+    if (await save({ enabled: true, accept: accepted || undefined, plan, window_start: start })) toast({ text: 'Jejum ativado ✓ Começa sozinho na sua última refeição' })
     setBusy(false)
   }
 
@@ -108,26 +108,16 @@ export function FastingPage() {
   // ---------- Ainda não ativou: explicar, escolher plano e aceitar o aviso ----------
   if (!settings.enabled) {
     return (
-      <Page title="Jejum intermitente" onBack={() => navigate(-1)}>
-        <Card className="!p-4">
-          <div className="flex gap-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-link"><Hourglass className="size-5" /></span>
-            <div>
-              <p className="font-bold">Começa e termina sozinho</p>
-              <p className="text-sm text-muted">O jejum começa no seu último registro do dia e termina no primeiro do dia seguinte. Esqueceu de registrar? Dá para ajustar o horário.</p>
-            </div>
-          </div>
-        </Card>
-
+      <Page title="Jejum" onBack={() => navigate(-1)}>
         <PlanPicker plans={data.plans} plan={plan} setPlan={setPlan} start={start} setStart={setStart} />
 
         <div className="rounded-2xl border border-coral/40 bg-coral/5 p-4">
           <p className="mb-2 flex items-center gap-2 font-bold"><AlertTriangle className="size-5 text-coral" /> Antes de começar</p>
-          <p className="mb-3 text-sm text-muted">O jejum não é indicado sem orientação de um médico ou nutricionista para:</p>
+          <p className="mb-3 text-sm text-muted">Só com orientação médica para:</p>
           <SafetyList />
           <label className="mt-4 flex items-start gap-3 rounded-xl bg-surface p-3">
             <input type="checkbox" checked={accepted || settings.accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 size-5 accent-[var(--color-primary)]" />
-            <span className="text-sm">Li e entendi. Não estou em nenhum desses casos ou tenho acompanhamento profissional.</span>
+            <span className="text-sm">Não é o meu caso, ou tenho acompanhamento.</span>
           </label>
         </div>
 
@@ -148,14 +138,14 @@ export function FastingPage() {
   const maxH = Math.max(Number(settings.plan.split(':')[0]) + 2, ...week.map((h) => h.hours ?? 0))
 
   return (
-    <Page title="Jejum intermitente" onBack={() => navigate(-1)}>
+    <Page title="Jejum" onBack={() => navigate(-1)}>
       {/* Agora */}
       <Card className="!p-5 text-center">
         {status && fasting ? (
           <>
             <div className="flex justify-center">
               <Ring value={Math.min(status.elapsed_minutes, target)} max={target} size={150} stroke={10} color="var(--color-primary)">
-                <span className="font-display text-2xl font-semibold">{duration(status.elapsed_minutes)}</span>
+                <span className="font-display text-xl font-semibold">{duration(status.elapsed_minutes)}</span>
                 <span className="text-xs text-muted">de {status.target_hours} h</span>
               </Ring>
             </div>
@@ -163,14 +153,14 @@ export function FastingPage() {
             <p className="text-sm text-muted">
               desde {clockOf(status.since)} · meta {clockOf(status.goal_at)}
               <br />
-              {status.window_open ? 'Janela aberta: pode comer quando quiser' : status.next_window ? `Janela abre ${clockOf(status.next_window)}` : ''}
+              {status.window_open ? 'Pode comer' : status.next_window ? `Pode comer ${clockOf(status.next_window)}` : ''}
             </p>
           </>
         ) : status ? (
           <>
             <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-soft text-link"><Coffee className="size-7" /></span>
-            <p className="mt-3 font-bold">Janela de alimentação aberta</p>
-            <p className="text-sm text-muted">até {clockOf(status.window_end)} · o jejum começa sozinho no seu último registro</p>
+            <p className="mt-3 font-bold">Pode comer</p>
+            <p className="text-sm text-muted">até {clockOf(status.window_end)}</p>
           </>
         ) : null}
 
@@ -188,7 +178,7 @@ export function FastingPage() {
               setAdjustAt(new Date().toTimeString().slice(0, 5))
             }}
           >
-            {fasting ? 'Ajustar início' : 'Parei antes'}
+            {fasting ? 'Mudar início' : 'Parei antes'}
           </Button>
         </div>
         {adjust && (
@@ -252,10 +242,7 @@ export function FastingPage() {
         <h2 className="flex items-center gap-1.5 px-1 text-xs font-bold tracking-wider text-muted uppercase"><Lightbulb className="size-4 text-link" /> Dicas</h2>
         <div className="space-y-2 rounded-2xl bg-soft p-4 text-sm">
           <p className="flex gap-2"><Droplet className="mt-0.5 size-4 shrink-0 text-water" /> Água, café e chá sem açúcar não quebram o jejum.</p>
-          <p>A fome costuma vir em ondas e passar. Um copo d'água ajuda.</p>
-          <p>Na janela, capriche: proteína, verduras e fibras seguram a fome por mais tempo.</p>
-          <p>Comece mais curto (12 h ou 14 h) e aumente aos poucos.</p>
-          <p>Se sentir tontura, fraqueza ou mal-estar, coma algo e converse com um profissional.</p>
+          <p>Tontura ou mal-estar? Coma algo e procure um profissional.</p>
         </div>
       </section>
 
@@ -265,7 +252,7 @@ export function FastingPage() {
 
       <div className="rounded-2xl bg-soft">
         <button onClick={() => setSafety((v) => !v)} className="flex w-full items-center justify-between p-4 text-left text-sm font-semibold">
-          <span className="flex items-center gap-2"><AlertTriangle className="size-4 text-coral" /> Quem não deve fazer sem orientação</span>
+          <span className="flex items-center gap-2"><AlertTriangle className="size-4 text-coral" /> Quem precisa de orientação</span>
           <ChevronDown className={`size-4 transition-transform ${safety ? 'rotate-180' : ''}`} />
         </button>
         {safety && <div className="px-4 pb-4"><SafetyList /></div>}
@@ -304,7 +291,7 @@ function PlanPicker({ plans, plan, setPlan, start, setStart }: { plans: string[]
           <strong className="text-ink">{plan.split(':')[0]} h de jejum</strong> e {plan.split(':')[1]} h para comer · {PLAN_INFO[plan]}
         </p>
         <div className="flex items-center justify-between gap-3">
-          <span className="text-sm font-semibold">Janela de alimentação</span>
+          <span className="text-sm font-semibold">Comer das</span>
           <span className="flex items-center gap-2 text-sm text-muted">
             <input type="time" aria-label="Início da janela" value={start} onChange={(e) => e.target.value && setStart(e.target.value)} className="h-10 w-28 rounded-xl bg-surface px-2 font-semibold text-ink outline-none" />
             até <strong className="text-ink">{windowEnd(start, plan)}</strong>

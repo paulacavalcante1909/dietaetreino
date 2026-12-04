@@ -1,4 +1,4 @@
-import { Star } from 'lucide-react'
+import { Plus, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { QuantityPicker, type QtyValue } from './QuantityPicker'
@@ -19,13 +19,15 @@ interface Props {
   initial?: { quantity: number; portionId: number | null } | null
   onClose: () => void
   onConfirm: (food: FoodDetail, quantity: number, portionId: number | null) => Promise<void>
+  /** Registrar na hora (o "Outro" guarda no prato e continua escolhendo) */
+  onRegister?: (food: FoodDetail, quantity: number, portionId: number | null) => Promise<void>
   /** Código não encontrado na Open Food Facts. */
   onNotFound?: (ean: string, name?: string) => void
   onFavoriteChange?: () => void
 }
 
 /** Detalhe do alimento + escolha de quantidade. Usado no diário e no editor de receitas. */
-export function FoodSheet({ target, confirmLabel, initial, onClose, onConfirm, onNotFound, onFavoriteChange }: Props) {
+export function FoodSheet({ target, confirmLabel, initial, onClose, onConfirm, onRegister, onNotFound, onFavoriteChange }: Props) {
   const navigate = useNavigate()
   const [food, setFood] = useState<FoodDetail | null>(null)
   const [value, setValue] = useState<QtyValue>({ quantity: '100', portionId: null })
@@ -60,12 +62,12 @@ export function FoodSheet({ target, confirmLabel, initial, onClose, onConfirm, o
     onFavoriteChange?.()
   }
 
-  const confirm = async () => {
+  const confirm = async (run: Props['onConfirm']) => {
     if (!food) return
     setSaving(true)
     setError(null)
     try {
-      await onConfirm(food, num(value.quantity), value.portionId)
+      await run(food, num(value.quantity), value.portionId)
     } catch (e) {
       setError(e as ApiError)
     } finally {
@@ -78,7 +80,7 @@ export function FoodSheet({ target, confirmLabel, initial, onClose, onConfirm, o
       {error && !food && <Alert>{error.message}</Alert>}
       {!food && !error && (
         <div className="space-y-3">
-          {'ean' in (target ?? {}) && <p className="text-sm text-muted">Buscando produto na Open Food Facts…</p>}
+          {'ean' in (target ?? {}) && <p className="text-sm text-muted">Buscando o produto…</p>}
           <div className="h-56 animate-pulse rounded-2xl bg-soft" />
         </div>
       )}
@@ -88,8 +90,6 @@ export function FoodSheet({ target, confirmLabel, initial, onClose, onConfirm, o
             <p className="text-sm text-muted">
               {food.brand ? `${food.brand} · ` : ''}
               {fmtKcal(food.kcal)} kcal por {baseLabel(food)}
-              {food.source === 'off' && ' · Open Food Facts'}
-              {food.display_name && food.display_name !== food.name && <span className="block text-xs">TACO: {food.name}</span>}
             </p>
             <button onClick={toggleFavorite} aria-label={food.is_favorite ? 'Remover dos favoritos' : 'Favoritar'} className="text-2xl leading-none text-orchid transition-transform active:scale-125">
               <Star className={`size-6 ${food.is_favorite ? 'fill-current' : ''}`} />
@@ -97,9 +97,12 @@ export function FoodSheet({ target, confirmLabel, initial, onClose, onConfirm, o
           </div>
           {error && <Alert>{error.message}</Alert>}
           <QuantityPicker food={food} portions={food.portions} value={value} onChange={setValue} />
-          <Button onClick={confirm} loading={saving} disabled={!(num(value.quantity) > 0)}>
-            {confirmLabel}
-          </Button>
+          <div className={onRegister ? 'grid grid-cols-2 gap-2' : ''}>
+            {onRegister && (
+              <Button variant="ghost" onClick={() => confirm(onConfirm)} disabled={saving || !(num(value.quantity) > 0)}><Plus className="size-5" /> Outro</Button>
+            )}
+            <Button onClick={() => confirm(onRegister ?? onConfirm)} loading={saving} disabled={saving || !(num(value.quantity) > 0)}>{onRegister ? 'Registrar' : confirmLabel}</Button>
+          </div>
           {food.is_mine && (
             <button onClick={() => navigate(`/alimentos/${food.id}/editar`)} className="w-full py-2 text-sm font-medium text-link">
               Editar este alimento

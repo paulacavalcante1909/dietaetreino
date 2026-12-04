@@ -53,13 +53,10 @@ export function MealsPage() {
 
   return (
     <div className="safe-top mx-auto max-w-lg px-5 pt-4 pb-10">
-      <header className="mb-2 flex items-center gap-3">
+      <header className="mb-4 flex items-center gap-3">
         <BackButton onClick={() => navigate(-1)} />
         <h1 className="text-xl font-bold">Refeições do dia</h1>
       </header>
-      <p className="mb-4 text-sm text-muted">
-        O horário decide qual refeição já vem escolhida ao registrar. Toque no nome para renomear; segure e arraste para reordenar. Ocultar tira a refeição da tela inicial sem apagar nada.
-      </p>
 
       <Reorder.Group axis="y" values={meals} onReorder={setMeals} className="space-y-2">
         {meals.map((m) => (
@@ -86,11 +83,11 @@ export function MealsPage() {
               <button
                 onClick={() => patch(m, { active: !m.active })}
                 aria-label={m.active ? `Ocultar ${m.name}` : `Mostrar ${m.name}`}
-                className="flex h-10 shrink-0 items-center gap-1 rounded-full bg-soft px-3 text-xs font-semibold text-link"
+                className="flex size-10 shrink-0 items-center justify-center rounded-full text-link active:bg-soft"
               >
-                {m.active ? <EyeOff className="size-4" /> : <Eye className="size-4" />} {m.active ? 'Ocultar' : 'Mostrar'}
+                {m.active ? <Eye className="size-5" /> : <EyeOff className="size-5" />}
               </button>
-              <button onClick={() => remove(m)} aria-label={`Excluir ${m.name}`} className="ml-1 flex size-10 shrink-0 items-center justify-center rounded-full text-muted active:bg-soft">
+              <button onClick={() => remove(m)} aria-label={`Excluir ${m.name}`} className="-ml-2 flex size-10 shrink-0 items-center justify-center rounded-full text-muted active:bg-soft">
                 <Trash2 className="size-4" />
               </button>
             </Card>

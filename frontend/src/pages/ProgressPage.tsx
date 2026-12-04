@@ -10,7 +10,7 @@ import { WeightChart } from '../components/WeightChart'
 import { WeightGoalCard } from '../components/WeightGoalCard'
 import type { WeightGoalData } from '../lib/weightGoal'
 import { Bar, Ring, fmt, fmtKcal } from '../components/Ring'
-import { Activity, CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Droplet, Flame, Info, Pencil, Target, Timer, TrendingDown, TrendingUp } from 'lucide-react'
+import { Activity, CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Droplet, Flame, Pencil, Target, Timer, TrendingDown, TrendingUp } from 'lucide-react'
 import { Alert, Button, Card, EmptyState, Field } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { balanceTone, TONE_BG, type Objective } from '../lib/objective'
@@ -19,7 +19,7 @@ import { useModules } from '../lib/modules'
 import { num } from '../lib/nutrition'
 import type { Energy, Goal, Weight, WeightSummary } from '../lib/types'
 import { NUTRIENTS, RankBars, type FoodNutrients, type NutrientKey } from '../components/NutrientBreakdown'
-import { HIGH_LIMIT, inGoal as inGoalDay, LOW_LIMIT, modeOf, outlier, RANGE } from '../lib/goalDays'
+import { HIGH_LIMIT, inGoal as inGoalDay, LOW_LIMIT, modeOf, outlier } from '../lib/goalDays'
 
 const RANGES = [
   ['30', '30 dias'],
@@ -86,7 +86,7 @@ function FoodsTab() {
       {!data && <div className="h-64 animate-pulse rounded-[var(--radius-card)] bg-soft" />}
       {data && data.foods.length === 0 && (
         <Card>
-          <EmptyState title="Ainda sem dados" text="Registre suas refeições por alguns dias para ver quais alimentos mais pesam na sua dieta." />
+          <EmptyState title="Ainda sem dados" text="Registre suas refeições." />
         </Card>
       )}
 
@@ -94,11 +94,11 @@ function FoodsTab() {
         <>
           <Card className="space-y-4">
             <div>
-              <h2 className="font-bold">O que mais pesa na sua dieta</h2>
+              <h2 className="font-bold">O que mais pesa</h2>
               <p className="text-sm text-muted">
                 {top ? (
                   <>
-                    <strong className="text-ink">{top.name}</strong> responde por <strong className="text-ink">{topPct}%</strong> {OF_YOUR[nutrient]} em {data.logged_days} {data.logged_days === 1 ? 'dia registrado' : 'dias registrados'}.
+                    <strong className="text-ink">{top.name}</strong> é <strong className="text-ink">{topPct}%</strong> {OF_YOUR[nutrient]}.
                   </>
                 ) : (
                   `Nada de ${n.label.toLowerCase()} registrado no período.`
@@ -191,7 +191,7 @@ export function WeightTab({ top }: { top?: ReactNode }) {
     <div className="space-y-4">
       {empty ? (
         <Card>
-          <EmptyState title="Acompanhe seu peso" text="Registre hoje e veja sua evolução no gráfico.">
+          <EmptyState title="Acompanhe seu peso">
             <Button onClick={() => setEditing('new')}>Registrar peso</Button>
           </EmptyState>
         </Card>
@@ -211,7 +211,7 @@ export function WeightTab({ top }: { top?: ReactNode }) {
               <p className="mt-1 text-xs text-muted">em {longDate(summary.current_date!)}</p>
               {summary.start_date === summary.current_date ? (
                 // Só um registro: comparar não faz sentido ainda
-                <p className="mt-4 rounded-2xl bg-soft p-3 text-sm text-muted">Primeiro registro feito! Registre de novo em alguns dias para ver sua evolução aqui.</p>
+                <p className="mt-4 rounded-2xl bg-soft p-3 text-sm text-muted">Pese-se de novo em alguns dias.</p>
               ) : (
                 <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
                   <Delta label="Desde o início" value={summary.change_total} hint={summary.start !== null ? `de ${kg(summary.start)} kg · ${shortDate(summary.start_date!)}` : ''} />
@@ -485,7 +485,7 @@ function WeekTab() {
       {!days && <div className="h-64 animate-pulse rounded-[var(--radius-card)] bg-soft" />}
       {days && logged.length === 0 && (
         <Card>
-          <EmptyState title="Nada registrado nesta semana" text="Registre suas refeições para ver médias e quantos dias você ficou dentro da meta." />
+          <EmptyState title="Nada registrado nesta semana" />
         </Card>
       )}
 
@@ -494,19 +494,19 @@ function WeekTab() {
           {goal && closed.length > 0 && <GoalDaysCard inGoal={goalDays} logged={closed.length} outliers={outliers} goal={currentGoal!} />}
 
           <div className="grid grid-cols-2 gap-2 text-center">
-            <MiniStat icon={<Flame className="size-4 text-orchid" />} value={`${fmtKcal(avg('kcal'))} kcal`} label="comidas por dia, em média" />
-            <MiniStat icon={<Flame className="size-4 text-coral" />} value={`~${fmtKcal(burned)} kcal`} label="gastas nos treinos da semana" />
+            <MiniStat icon={<Flame className="size-4 text-orchid" />} value={`${fmtKcal(avg('kcal'))} kcal`} label="comeu por dia" />
+            <MiniStat icon={<Flame className="size-4 text-coral" />} value={`~${fmtKcal(burned)} kcal`} label="nos treinos" />
           </div>
 
           {/* Balanço da semana: soma de (gasto estimado − consumido) nos dias já encerrados */}
           {withGet.length > 0 ? (
             <WeekBalanceCard balance={deficitTotal} days={withGet.length} objective={objective} />
           ) : todayPending ? (
-            <p className="rounded-2xl bg-soft p-3 text-sm text-muted">O balanço da semana usa só os dias que já terminaram. O de hoje você acompanha na tela inicial.</p>
+            <p className="rounded-2xl bg-soft p-3 text-sm text-muted">O saldo aparece amanhã, com o dia de hoje fechado.</p>
           ) : (
             energy && !energy.available && (
               <Link to="/ajustes?abrir=dados" className="flex items-center gap-2 rounded-2xl bg-soft p-3 text-sm font-semibold text-link">
-                <Activity className="size-4" /> Complete seus dados para ver se comeu mais ou menos do que gastou <ChevronRight className="ml-auto size-4 shrink-0" />
+                <Activity className="size-4" /> Ver se comi mais do que gastei <ChevronRight className="ml-auto size-4 shrink-0" />
               </Link>
             )
           )}
@@ -639,7 +639,7 @@ function WorkoutsTab() {
   if (total.days === 0)
     return (
       <Card>
-        <EmptyState title="Seus treinos aparecem aqui" text="Use “Treinar” na aba Treinos para registrar e acompanhar sua frequência.">
+        <EmptyState title="Seus treinos aparecem aqui">
           <Link to="/treinos?treinar=1" className="flex h-11 items-center justify-center rounded-2xl bg-primary font-bold text-white">Treinar</Link>
           <button onClick={() => setGoalOpen(true)} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-soft px-3 py-1 text-xs font-bold text-link">
             Meta: {data.weekly_goal} {data.weekly_goal === 1 ? 'treino' : 'treinos'} por semana <Pencil className="size-3" />
@@ -670,14 +670,14 @@ function WorkoutsTab() {
               : `${data.weekly_goal - (current?.days ?? 0) === 1 ? 'Falta 1 treino' : `Faltam ${data.weekly_goal - (current?.days ?? 0)} treinos`} nesta semana`}
           </p>
           <p className="text-sm text-muted">
-            Meta: {data.weekly_goal} {data.weekly_goal === 1 ? 'treino' : 'treinos'} por semana{hit > 0 ? ` · batida em ${hit} das últimas ${data.weeks.length}` : ''}
+            {hit > 0 ? `Batida em ${hit} das últimas ${data.weeks.length} semanas` : ''}
           </p>
         </div>
       </Card>
       <WeeklyGoalSheet open={goalOpen} onClose={() => setGoalOpen(false)} value={data.weekly_goal} onSaved={(n) => setData((d) => (d ? { ...d, weekly_goal: n } : d))} />
 
       <div className="grid grid-cols-3 gap-2 text-center">
-        <MiniStat icon={<CalendarCheck className="size-4 text-link" />} value={String(total.days)} label="dias treinados em 8 semanas" />
+        <MiniStat icon={<CalendarCheck className="size-4 text-link" />} value={String(total.days)} label="dias em 8 semanas" />
         <MiniStat icon={<Timer className="size-4 text-link" />} value={total.minutes < 60 ? `${Math.round(total.minutes)} min` : `${(total.minutes / 60).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h`} label="de treino" />
         <MiniStat icon={<Flame className="size-4 text-coral" />} value={`~${fmtKcal(total.kcal)}`} label="kcal gastas" />
       </div>
@@ -686,7 +686,7 @@ function WorkoutsTab() {
         <p className="mb-3 text-sm font-bold">Dias treinados por semana</p>
         <div className="relative flex h-36 items-end gap-2" role="img" aria-label={`Dias treinados por semana nas últimas ${data.weeks.length} semanas; meta ${data.weekly_goal}`}>
           <div className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-muted/40" style={{ bottom: `${(data.weekly_goal / max) * 100}%` }}>
-            <span className="absolute -top-5 right-0 text-xs font-semibold text-muted">meta {data.weekly_goal}</span>
+            <span className="absolute -top-5 left-0 text-xs font-semibold text-muted">meta {data.weekly_goal}</span>
           </div>
           {data.weeks.map((w, i) => (
             <div key={w.week_start} className="flex h-full flex-1 flex-col items-center justify-end">
@@ -724,22 +724,6 @@ function MiniStat({ icon, value, label }: { icon: ReactNode; value: string; labe
   )
 }
 
-/** Botão ⓘ que abre uma explicação em linguagem simples. */
-function InfoButton({ title, children, label }: { title: string; children: ReactNode; label: string }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button onClick={() => setOpen(true)} aria-label={label} className="-m-2 flex size-10 shrink-0 items-center justify-center rounded-full text-muted active:bg-soft">
-        <Info className="size-5" />
-      </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title={title}>
-        <div className="space-y-3 text-sm text-muted [&_strong]:text-ink">{children}</div>
-        <Button className="mt-5" onClick={() => setOpen(false)}>Entendi</Button>
-      </Sheet>
-    </>
-  )
-}
-
 /** Quantos dias (já encerrados) ficaram na meta de calorias, do jeito que a meta conta o dia. */
 function GoalDaysCard({ inGoal, logged, outliers, goal }: { inGoal: number; logged: number; outliers: number; goal: Goal }) {
   const mode = modeOf(goal)
@@ -755,36 +739,15 @@ function GoalDaysCard({ inGoal, logged, outliers, goal }: { inGoal: number; logg
             {inGoal} de {logged} {logged === 1 ? 'dia' : 'dias'}
           </p>
           <p className="text-sm text-muted">
-            {mode === 'max' ? 'até a meta de calorias' : mode === 'min' ? 'com pelo menos a meta de calorias' : 'com calorias perto da meta'}
+            na meta de calorias
           </p>
         </div>
-        <InfoButton title="Dias na meta de calorias" label="O que são dias na meta de calorias?">
-          {mode === 'max' && (
-            <>
-              <p>Sua meta é para <strong>emagrecer</strong>: o dia conta quando você comeu <strong>até {fmtKcal(k)} kcal</strong>.</p>
-              <p>Comer bem menos que isso não é melhor: abaixo de <strong>{fmtKcal(k * LOW_LIMIT)} kcal</strong> avisamos, porque atrapalha a energia, os treinos e a massa muscular.</p>
-            </>
-          )}
-          {mode === 'min' && (
-            <>
-              <p>Sua meta é para <strong>ganhar massa</strong>: o dia conta quando você comeu <strong>pelo menos {fmtKcal(k)} kcal</strong>.</p>
-              <p>Passar muito também não ajuda: acima de <strong>{fmtKcal(k * HIGH_LIMIT)} kcal</strong> avisamos, porque o excesso tende a virar gordura.</p>
-            </>
-          )}
-          {mode === 'range' && (
-            <p>
-              Sua meta é para <strong>manter o peso</strong>: o dia conta quando você comeu perto dela, entre <strong>{fmtKcal(k * (1 - RANGE))}</strong> e{' '}
-              <strong>{fmtKcal(k * (1 + RANGE))} kcal</strong>.
-            </p>
-          )}
-          <p>Só entram os dias já encerrados em que você registrou alguma refeição. Dá para mudar o jeito de contar em Metas diárias.</p>
-        </InfoButton>
       </div>
       {outliers > 0 && (
         <p className="rounded-2xl bg-coral/10 px-3 py-2 text-sm">
           {mode === 'max'
-            ? `${outliers} ${outliers === 1 ? 'dia ficou' : 'dias ficaram'} bem abaixo da meta (menos de ${fmtKcal(k * LOW_LIMIT)} kcal). Comer pouco demais atrapalha o resultado.`
-            : `${outliers} ${outliers === 1 ? 'dia passou' : 'dias passaram'} bem da meta (mais de ${fmtKcal(k * HIGH_LIMIT)} kcal).`}
+            ? `${outliers} ${outliers === 1 ? 'dia' : 'dias'} com menos de ${fmtKcal(k * LOW_LIMIT)} kcal: pouco demais`
+            : `${outliers} ${outliers === 1 ? 'dia' : 'dias'} com mais de ${fmtKcal(k * HIGH_LIMIT)} kcal`}
         </p>
       )}
     </Card>
@@ -804,33 +767,11 @@ function WeekBalanceCard({ balance, days, objective }: { balance: number; days: 
           {ateLess ? <TrendingDown className="size-5" /> : <TrendingUp className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold text-muted">Balanço da semana</p>
-          <p className="text-lg leading-snug font-extrabold">
-            Você comeu {fmtKcal(Math.abs(balance))} kcal {ateLess ? 'a menos' : 'a mais'} do que gastou
-          </p>
+          <p className="text-xl font-extrabold">{fmtKcal(Math.abs(balance) / days)} kcal</p>
+          <p className="text-sm text-muted">{ateLess ? 'abaixo' : 'acima'} do gasto por dia</p>
         </div>
-        <InfoButton title="Balanço da semana" label="Como funciona o balanço da semana?">
-          <p>
-            Comparamos <strong>o que você comeu</strong> com <strong>o quanto seu corpo gastou</strong>. O gasto é estimado pelo seu peso, altura,
-            idade e por quantas vezes você treina por semana.
-          </p>
-          <p>
-            <strong>Comeu menos do que gastou</strong> (déficit calórico): o corpo usa reservas e a tendência é <strong>perder peso</strong>.
-          </p>
-          <p>
-            <strong>Comeu mais do que gastou</strong> (superávit calórico): a tendência é <strong>ganhar peso</strong>, ou massa muscular se você
-            treina força.
-          </p>
-          <p>
-            Só entram os dias que já terminaram e têm refeições registradas. Cerca de 7.700 kcal equivalem a 1 kg de gordura.
-          </p>
-          <p className="text-xs">É uma estimativa e não substitui a orientação de um nutricionista.</p>
-        </InfoButton>
       </div>
-      <p className="rounded-xl bg-soft px-3 py-2 text-sm text-muted">
-        {ateLess ? 'Isso ajuda a perder' : 'Isso tende a somar'} cerca de <strong className="text-ink">{kg} kg</strong> de gordura · média de{' '}
-        {fmtKcal(Math.abs(balance) / days)} kcal por dia em {days} {days === 1 ? 'dia completo' : 'dias completos'}
-      </p>
+      <p className="text-sm text-muted">Na semana, cerca de <strong className="text-ink">{kg} kg</strong> {ateLess ? 'a menos' : 'a mais'}</p>
     </Card>
   )
 }

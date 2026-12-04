@@ -8,10 +8,10 @@ import type { Goal } from './types'
  */
 export type KcalMode = 'max' | 'range' | 'min'
 
-export const KCAL_MODES: { key: KcalMode; label: string; hint: string }[] = [
-  { key: 'max', label: 'Até a meta', hint: 'para emagrecer' },
-  { key: 'range', label: 'Perto da meta', hint: 'para manter' },
-  { key: 'min', label: 'Pelo menos a meta', hint: 'para ganhar massa' },
+export const KCAL_MODES: { key: KcalMode; label: string }[] = [
+  { key: 'max', label: 'Até a meta' },
+  { key: 'range', label: 'Perto da meta' },
+  { key: 'min', label: 'Pelo menos a meta' },
 ]
 
 export const LOW_LIMIT = 0.75

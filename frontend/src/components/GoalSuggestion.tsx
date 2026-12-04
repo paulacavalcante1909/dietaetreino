@@ -30,7 +30,6 @@ export function ObjectivePicker({ energy, selected, onApply }: { energy: Availab
           >
             <div className="min-w-0 flex-1">
               <p className="font-bold">{o.label}</p>
-              <p className={`text-xs ${active ? 'text-white/85' : 'text-muted'}`}>{o.hint}</p>
             </div>
             <span className="shrink-0 text-right">
               <span className="block font-extrabold">{fmtKcal(g.kcal)} kcal</span>
@@ -40,7 +39,6 @@ export function ObjectivePicker({ energy, selected, onApply }: { energy: Availab
           </button>
         )
       })}
-      <p className="pt-1 text-xs text-muted">Gordura em 25% das calorias e o restante em carboidrato. Você pode ajustar qualquer número depois.</p>
     </div>
   )
 }
@@ -60,7 +58,6 @@ export function SuggestGoalsSheet({ open, onClose, onApply }: { open: boolean; o
       {!energy && <div className="h-48 animate-pulse rounded-2xl bg-soft" />}
       {energy && !energy.available && (
         <div className="space-y-3">
-          <p className="text-sm text-muted">Para sugerir, precisamos de alguns dados seus. Eles ficam só na sua conta.</p>
           <AboutYouForm askWeight={energy.missing.length === 0 || energy.missing.includes('weight')} onDone={setEnergy} submitLabel="Ver sugestões" />
         </div>
       )}

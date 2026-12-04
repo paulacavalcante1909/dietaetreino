@@ -191,7 +191,7 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
 
         {/* Duas abas com o mesmo peso (somem no formulário: foco em registrar) */}
         {!form && <div className="grid grid-cols-2 gap-1 rounded-2xl bg-soft p-1" role="tablist" aria-label="O que você quer fazer">
-          {([['now', 'Treinar agora', Play], ['done', 'Registrar treino', Plus]] as const).map(([k, l, Icon]) => (
+          {([['now', 'Treinar agora', Play], ['done', 'Já treinei', Check]] as const).map(([k, l, Icon]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => switchTab(k)} className="relative flex h-12 items-center justify-center gap-2 rounded-xl font-bold">
               {tab === k && <motion.span layoutId="train-tab" className="absolute inset-0 rounded-xl bg-primary shadow-md" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
               <Icon className={`relative size-4 ${tab === k ? 'text-white' : 'text-muted'} ${k === 'now' && tab === k ? 'fill-current' : ''}`} strokeWidth={k === 'done' ? 3 : 2} />
@@ -203,15 +203,13 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
         {tab === 'now' && (
           <section>
             {/* Ajuda a escolher o próximo da ficha (A, B, C…) */}
-            {recent?.[0] ? (
+            {recent?.[0] && (
               <div className="mb-3 flex items-center gap-2.5 rounded-2xl bg-soft px-3.5 py-2.5 text-sm">
                 <History className="size-4 shrink-0 text-link" />
                 <p className="min-w-0 truncate">
-                  O último treino foi <span className="font-bold">{recent[0].workout_name}</span>, {daysAgo(recent[0].date)}
+                  Último: <span className="font-bold">{recent[0].workout_name}</span>, {daysAgo(recent[0].date)}
                 </p>
               </div>
-            ) : (
-              <p className="mb-2 text-xs text-muted">Com cronômetro, séries e descanso.</p>
             )}
             {!workouts && <div className="h-28 animate-pulse rounded-2xl bg-soft" />}
             {workouts && (
@@ -235,7 +233,6 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
                         <span className="flex size-10 items-center justify-center rounded-xl bg-soft text-link"><Plus className="size-5" /></span>
                         <span>
                           <span className="block leading-tight font-bold">Montar minha ficha</span>
-                          <span className="block text-xs text-muted">Treino A, B, C…</span>
                         </span>
                       </button>
                     )}
@@ -244,7 +241,7 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
 
                 {/* 2. Ao ar livre: fileira compacta com contorno, só cronômetro */}
                 <div>
-                  <p className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Ao ar livre · cronômetro</p>
+                  <p className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Ao ar livre</p>
                   <div className="grid grid-cols-3 gap-2">
                     {(Object.keys(CARDIO) as CardioSlug[]).map((k) => (
                       <button key={k} onClick={() => go(`/cardio/${k}`)} className="flex flex-col items-center gap-1 rounded-2xl border border-line bg-surface py-3 active:scale-[0.96]">
@@ -259,8 +256,7 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
                 <button onClick={() => go('/treinos/avulso/iniciar')} className="flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-line p-3 text-left active:scale-[0.98]">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-soft text-link"><Dumbbell className="size-5" /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-bold">Montar treino agora</span>
-                    <span className="block text-xs text-muted">Escolha os exercícios na hora</span>
+                    <span className="block font-bold">Treino livre</span>
                   </span>
                   <ChevronRight className="size-5 shrink-0 text-muted" />
                 </button>
@@ -279,7 +275,6 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
                     key={a.key}
                     badge={<ActivityBadge activity={a} />}
                     title={a.label}
-                    hint={a.kind === 'workout' ? `Treino da ficha · ${a.workout.items.length} ${a.workout.items.length === 1 ? 'exercício' : 'exercícios'}` : a.exercise.muscle_group === 'cardio' ? 'Cardio · tempo e distância' : prescription(defaultPrescription(a.exercise))}
                     favorite={a.kind === 'exercise' && !!a.favorite}
                     chevron
                     onClick={() => chooseActivity(a)}
@@ -289,7 +284,6 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl text-link"><Plus className="size-6" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-bold">Outro exercício</span>
-                    <span className="block text-xs text-muted">Procurar na lista completa</span>
                   </span>
                 </button>
               </div>
@@ -310,10 +304,9 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
   )
 }
 
-function ActivityRow({ badge, title, hint, favorite, chevron, loading, disabled, onClick }: {
+function ActivityRow({ badge, title, favorite, chevron, loading, disabled, onClick }: {
   badge: ReactNode
   title: string
-  hint: string
   favorite?: boolean
   chevron?: boolean
   loading?: boolean
@@ -328,7 +321,6 @@ function ActivityRow({ badge, title, hint, favorite, chevron, loading, disabled,
           <span className="truncate font-bold">{title}</span>
           {favorite && <Star className="size-3.5 shrink-0 fill-amber-400 text-amber-400" aria-label="Favorito" />}
         </span>
-        <span className="block truncate text-xs text-muted">{hint}</span>
       </span>
       {loading && <span className="size-5 shrink-0 animate-spin rounded-full border-2 border-line border-t-primary" aria-label="Registrando" />}
       {chevron && !loading && <ChevronRight className="size-5 shrink-0 text-muted" />}
@@ -370,7 +362,7 @@ function QuickLog({ activity, initialPhoto, last, onBack, onDone, onEdit }: { ac
   const plan = exercise ? defaultPrescription(exercise) : null
   const cardio = !!plan && isTimed(plan)
   const withKm = !!exercise && hasDistance(exercise)
-  // Exercícios ajustados só para este registro (pelo lápis); a ficha continua igual
+  // Exercícios ajustados (pelo lápis); a ficha continua igual
   const [adjusted, setAdjusted] = useState(() => (isWorkout ? loadAdjusted(activity.workout.id) : null))
   const workoutItems = isWorkout ? (adjusted ?? activity.workout.items) : []
 
@@ -443,7 +435,7 @@ function QuickLog({ activity, initialPhoto, last, onBack, onDone, onEdit }: { ac
 
   const bump = (d: number) => setMinutes(String(Math.max(1, Math.min(360, min + d))))
   const name = isWorkout ? activity.workout.name : activity.label
-  const detail = isWorkout ? workoutItems.map((i) => i.exercise.name).join(' · ') : !cardio ? prescription(plan!) : timed ? 'Tempo do cronômetro' : last ? 'Preenchido com a última vez' : 'Cardio'
+  const detail = isWorkout ? workoutItems.map((i) => i.exercise.name).join(' · ') : !cardio ? prescription(plan!) : timed ? 'Tempo do cronômetro' : last ? 'Igual à última vez' : ''
   const quick = (active: boolean) => `h-9 flex-1 rounded-xl text-sm font-semibold transition-colors ${active ? 'bg-primary text-white' : 'bg-surface text-ink active:bg-line'}`
 
   return (
@@ -472,7 +464,7 @@ function QuickLog({ activity, initialPhoto, last, onBack, onDone, onEdit }: { ac
 
       {adjusted && (
         <div className="-mt-1 flex items-center justify-between gap-3 rounded-xl bg-primary/10 px-3 py-2 text-xs">
-          <span className="font-semibold text-link">Exercícios ajustados só para este registro</span>
+          <span className="font-semibold text-link">Exercícios ajustados</span>
           <button
             onClick={() => {
               if (activity.kind === 'workout') clearAdjusted(activity.workout.id)
@@ -518,7 +510,6 @@ function QuickLog({ activity, initialPhoto, last, onBack, onDone, onEdit }: { ac
           <label className="flex items-center justify-between gap-3 p-4">
             <span>
               <span className="block font-semibold">Distância</span>
-              <span className="block text-xs text-muted">opcional · deixa o gasto mais preciso</span>
             </span>
             <span className="flex items-baseline gap-1 rounded-xl bg-surface px-3 py-2">
               <input
@@ -550,7 +541,7 @@ function QuickLog({ activity, initialPhoto, last, onBack, onDone, onEdit }: { ac
 
       {/* O botão resume o que vai ser salvo */}
       <Button onClick={save} loading={saving} disabled={!photo}>
-        <Check className="size-5" strokeWidth={3} /> {!photo ? 'Adicione a foto para registrar' : posting ? `Registrar e postar (${groupPost.count})` : `Registrar ${min} min${yesterday ? ' de ontem' : ''}`}
+        <Check className="size-5" strokeWidth={3} /> {!photo ? 'Falta a foto' : posting ? `Registrar e postar (${groupPost.count})` : 'Registrar'}
       </Button>
     </section>
   )

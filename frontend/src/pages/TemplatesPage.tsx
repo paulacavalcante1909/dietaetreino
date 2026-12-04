@@ -72,11 +72,10 @@ export function TemplatesPage() {
 
   return (
     <div className="safe-top mx-auto max-w-lg px-5 pt-4 pb-10">
-      <header className="mb-1 flex items-center gap-3">
+      <header className="mb-4 flex items-center gap-3">
         <BackButton onClick={() => navigate(-1)} />
         <h1 className="text-xl font-bold">Fichas prontas</h1>
       </header>
-      <p className="mb-5 pl-[52px] text-sm text-muted">Copie para a sua ficha e ajuste do seu jeito.</p>
 
       <div className="mb-4 empty:hidden"><ImportWorkoutButton /></div>
 
@@ -84,21 +83,12 @@ export function TemplatesPage() {
         {templates.map((t) => (
           <li key={t.slug}>
             <button onClick={() => setOpen(t)} className="w-full rounded-[var(--radius-card)] bg-surface p-4 text-left shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)] active:scale-[0.99]">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-bold">{t.name}</p>
                   <p className="mt-0.5 text-xs text-muted">{t.level} · {t.days}x por semana</p>
                 </div>
-                <ChevronRight className="mt-0.5 size-5 shrink-0 text-muted" />
-              </div>
-              <p className="mt-2 text-sm text-muted">{t.description}</p>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {t.workouts.map((w, i) => (
-                  <span key={i} className="flex items-center gap-1.5 rounded-full bg-soft py-1 pr-3 pl-1 text-xs font-semibold">
-                    <span className="flex size-5 items-center justify-center rounded-full bg-gradient-to-br from-orchid to-primary text-[10px] font-extrabold text-white">{LETTERS[i]}</span>
-                    {w.title}
-                  </span>
-                ))}
+                <ChevronRight className="size-5 shrink-0 text-muted" />
               </div>
             </button>
           </li>
@@ -108,7 +98,7 @@ export function TemplatesPage() {
       <Sheet open={!!open} onClose={() => (busy ? null : setOpen(null))} title={open?.name}>
         {open && (
           <div className="space-y-4">
-            <p className="-mt-1 text-sm text-muted">{open.level} · {open.days}x por semana · {open.workouts.length} {open.workouts.length === 1 ? 'treino' : 'treinos'}</p>
+            <p className="-mt-1 text-sm text-muted">{open.description}</p>
             {open.workouts.map((w, i) => (
               <section key={i}>
                 <p className="mb-2 flex items-center gap-2 font-bold">
@@ -130,14 +120,13 @@ export function TemplatesPage() {
             {/* Copiar: sem ficha = um botão; com ficha = adicionar (principal) ou substituir */}
             <div className="space-y-2 pt-1">
               <Button onClick={() => copy(open, 'add')} loading={busy === 'add'} disabled={!!busy}>
-                <Copy className="size-5" /> {mine > 0 ? 'Adicionar à minha ficha' : 'Copiar para minha ficha'}
+                <Copy className="size-5" /> {mine > 0 ? 'Adicionar à minha ficha' : 'Usar esta ficha'}
               </Button>
               {mine > 0 && (
                 <Button variant="ghost" onClick={() => copy(open, 'replace')} loading={busy === 'replace'} disabled={!!busy}>
                   <Replace className="size-5" /> Substituir minha ficha
                 </Button>
               )}
-              <p className="text-center text-xs text-muted">Depois é só tocar no treino e em Editar para trocar exercícios, séries e repetições.</p>
             </div>
           </div>
         )}

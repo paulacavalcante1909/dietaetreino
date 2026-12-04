@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Clock, Dumbbell, Sparkles, Target } from 'lucide-react'
+import { Clock, Dumbbell, Target } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
@@ -49,17 +49,11 @@ export function WelcomeTour() {
 
   const allSteps: { module?: Module; icon: ReactNode; title: string; body: ReactNode; action?: { label: string; run: () => void } }[] = [
     {
-      icon: <Sparkles className="size-7" />,
-      title: `Que bom ter você aqui, ${user.name.split(' ')[0]}!`,
-      body: <p>Veja rapidinho como o app ficou montado para você. Tudo pode ser mudado depois em <strong>Ajustes</strong>.</p>,
-    },
-    {
       module: 'food',
       icon: <Clock className="size-7" />,
       title: 'Suas refeições do dia',
       body: (
         <>
-          <p>Ao registrar, o app já abre na refeição do horário. Renomeie, mude os horários ou tire as que você não faz.</p>
           <ul className="mt-3 space-y-1.5 text-left">
             {(meals ?? []).map((m) => (
               <li key={m.id} className="flex items-center justify-between rounded-xl bg-soft px-3 py-2 text-sm">
@@ -76,10 +70,9 @@ export function WelcomeTour() {
     {
       module: 'workouts',
       icon: <Dumbbell className="size-7" />,
-      title: 'Treinos por semana',
+      title: 'Quantos treinos por semana?',
       body: (
         <>
-          <p>Quantos dias por semana você quer treinar? O anel de Treinos mostra seu avanço na semana.</p>
           <div className="mt-4 flex items-center justify-center gap-4">
             <button onClick={() => setWeekly((n) => Math.max(1, n - 1))} aria-label="Menos um treino" className="flex size-12 items-center justify-center rounded-full bg-soft text-2xl text-link active:scale-90">−</button>
             <span className="w-36">
@@ -88,7 +81,6 @@ export function WelcomeTour() {
             </span>
             <button onClick={() => setWeekly((n) => Math.min(7, n + 1))} aria-label="Mais um treino" className="flex size-12 items-center justify-center rounded-full bg-soft text-2xl text-link active:scale-90">+</button>
           </div>
-          <p className="mt-4 text-sm text-muted">Na aba <strong>Treinos</strong> você monta sua ficha (Treino A, B, C…).</p>
         </>
       ),
     },
@@ -98,7 +90,6 @@ export function WelcomeTour() {
       title: 'Suas metas do dia',
       body: (
         <>
-          <p>Calorias, macros e água que o app acompanha todo dia.</p>
           {goal && (
             <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
               <span className="rounded-xl bg-soft py-2"><strong className="block text-base">{fmtKcal(goal.kcal)}</strong>kcal</span>
@@ -134,7 +125,7 @@ export function WelcomeTour() {
           ))}
         </div>
 
-        <Button onClick={() => (last ? close() : setStep(step + 1))}>{last ? 'Começar' : step === 0 ? 'Vamos lá' : 'Próximo'}</Button>
+        <Button onClick={() => (last ? close() : setStep(step + 1))}>{last ? 'Começar' : 'Próximo'}</Button>
         <div className="mt-2 flex justify-center gap-6 text-sm font-semibold">
           {s.action ? (
             <button onClick={s.action.run} className="py-2 text-link">{s.action.label}</button>

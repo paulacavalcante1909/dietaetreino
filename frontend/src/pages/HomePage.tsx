@@ -1,9 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChartLine, ChevronDown, ChevronLeft, ChevronRight, Droplet, Dumbbell, Flame, Pencil, Scale, Utensils } from 'lucide-react'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { ChartLine, ChevronLeft, ChevronRight, Droplet, Dumbbell, Pencil, Scale, Utensils } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
-import { EnergyLine } from '../components/EnergyLine'
+import { EnergyNote, EnergyRow } from '../components/EnergyLine'
 import { overIsBad } from '../lib/objective'
 import { TrendCard } from '../components/TrendCard'
 import { WeightTab } from './ProgressPage'
@@ -18,7 +18,7 @@ import { EntrySheet } from '../components/EntrySheet'
 import { MealCard } from '../components/MealCard'
 import { fmtAmount, groupByName, NUTRIENTS, RankBars } from '../components/NutrientBreakdown'
 import { openTrain, QuickTile } from '../components/Layout'
-import { Bar, Ring, fmt, fmtKcal } from '../components/Ring'
+import { Ring, fmt, fmtKcal } from '../components/Ring'
 import { Sheet } from '../components/Sheet'
 import { useToast } from '../components/Toast'
 import { Alert, Button, Card, Field } from '../components/ui'
@@ -32,7 +32,6 @@ import type { DayData, Entry, WaterLog } from '../lib/types'
 
 const container = { hidden: {}, show: { transition: { staggerChildren: 0.05 } } }
 const item = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.28 } } }
-const MACROS_KEY = 'dt_macros_open'
 
 export function HomePage() {
   const { has, onlyWeight } = useModules()
@@ -86,7 +85,6 @@ function DayHome() {
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<Entry | null>(null)
   const [direction, setDirection] = useState(0)
-  const [macrosOpen, setMacrosOpen] = useState(() => localStorage.getItem(MACROS_KEY) === '1')
   const [weekRefresh, setWeekRefresh] = useState(0)
   const [breakdownOpen, setBreakdownOpen] = useState(false)
 
@@ -114,13 +112,6 @@ function DayHome() {
   const go = (d: string) => {
     setDirection(d > date ? 1 : -1)
     setDate(d)
-  }
-
-  const toggleMacros = () => {
-    setMacrosOpen((o) => {
-      localStorage.setItem(MACROS_KEY, o ? '0' : '1')
-      return !o
-    })
   }
 
   const goal = day?.goal
@@ -193,60 +184,29 @@ function DayHome() {
               )}
 
               <motion.div variants={item}>
-                <Card className="flex flex-col items-center gap-5">
-                  {/* Um número só: quanto falta (ou passou) da meta. Passar da meta só é alerta se for contra o objetivo */}
-                  <Ring value={t.kcal} max={target} size={120} stroke={10} color="var(--color-orchid)" overColor={overIsBad(day.objective) ? 'var(--color-coral)' : 'var(--color-fiber)'}>
-                    <span className="text-2xl font-extrabold">{fmtKcal(Math.abs(target - t.kcal))}</span>
-                    <span className="text-xs text-muted">{t.kcal > target ? 'kcal acima' : 'kcal para a meta'}</span>
-                  </Ring>
-                  <div className="grid w-full auto-cols-fr grid-flow-col text-center text-sm">
-                    <Stat value={t.kcal} label="comidas" />
-                    <Stat value={target} label={day.add_burned_to_goal && day.burned > 0 ? 'meta + treino' : 'meta'} />
-                    {/* Treino: deixa claro se soma na meta ou se já está no gasto do corpo */}
-                    {(has('workouts') || day.burned > 0) && <Stat value={day.burned} label={day.burned > 0 && !day.add_burned_to_goal && day.energy.available ? 'treino (já no gasto)' : 'treino'} prefix="~" icon={<Flame className="size-4 text-coral" />} />}
+                <Card className="space-y-4">
+                  <div className="flex items-center gap-5">
+                    {/* Um número só: quanto falta (ou passou) da meta. Passar da meta só é alerta se for contra o objetivo */}
+                    <Ring value={t.kcal} max={target} size={128} stroke={11} color="var(--color-orchid)" overColor={overIsBad(day.objective) ? 'var(--color-coral)' : 'var(--color-fiber)'}>
+                      <span className="text-2xl font-extrabold">{fmtKcal(Math.abs(target - t.kcal))}</span>
+                      <span className="text-xs text-muted">{t.kcal > target ? 'kcal a mais' : 'kcal restantes'}</span>
+                    </Ring>
+                    <div className="min-w-0 flex-1 divide-y divide-line text-sm">
+                      <Stat value={fmtKcal(t.kcal)} label="Comeu" />
+                      <Stat value={fmtKcal(target)} label="Meta" />
+                      {day.burned > 0 && (day.add_burned_to_goal || !day.energy.available) && <Stat value={`~${fmtKcal(day.burned)}`} label="Treino" />}
+                      {date <= isoDate() && <EnergyRow energy={day.energy} goalKcal={target} />}
+                    </div>
                   </div>
 
-                  {/* Quanto o corpo gasta e de onde vem a meta (hoje) ou o balanço do dia (dias passados) */}
-                  {date <= isoDate() && <EnergyLine energy={day.energy} consumed={t.kcal} isToday={date === isoDate()} goalKcal={target} burned={day.burned} objective={day.objective} />}
+                  {date <= isoDate() && <EnergyNote energy={day.energy} consumed={t.kcal} isToday={today} goalKcal={target} objective={day.objective} />}
 
-                  {/* Macros recolhíveis (preferência salva no aparelho) */}
-                  <div className="w-full">
-                    <button onClick={toggleMacros} aria-expanded={macrosOpen} className="flex w-full items-center justify-between rounded-xl px-1 py-1 text-sm font-semibold text-muted">
-                      {macrosOpen ? (
-                        'Macros, sódio e fibras'
-                      ) : (
-                        <span className="flex gap-3 text-xs font-medium">
-                          <span>C {fmt(t.carbs)}g</span>
-                          <span>P {fmt(t.protein)}g</span>
-                          <span>G {fmt(t.fat)}g</span>
-                          <span>Na {fmtKcal(t.sodium)}mg</span>
-                          <span>Fib {fmt(t.fiber)}g</span>
-                        </span>
-                      )}
-                      <motion.span animate={{ rotate: macrosOpen ? 180 : 0 }}>
-                        <ChevronDown className="size-5" />
-                      </motion.span>
-                    </button>
-                    <AnimatePresence initial={false}>
-                      {macrosOpen && (
-                        <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                          {/* Tocar nas barras abre de onde vieram os nutrientes do dia */}
-                          <button onClick={() => setBreakdownOpen(true)} className="block w-full space-y-3 rounded-2xl pt-3 text-left active:bg-soft/50">
-                            <Bar label="Carboidratos" value={t.carbs} max={goal.carbs_g} unit="g" color="var(--color-lavender)" />
-                            <Bar label="Proteínas" value={t.protein} max={goal.protein_g} unit="g" color="var(--color-pink)" />
-                            <Bar label="Gorduras" value={t.fat} max={goal.fat_g} unit="g" color="var(--color-violet)" />
-                            <Bar label="Sódio" value={t.sodium} max={goal.sodium_mg} unit="mg" color="var(--color-coral)" />
-                            <Bar label="Fibras" value={t.fiber} max={goal.fiber_g || 25} unit="g" color="var(--color-fiber)" atLeast />
-                            {t.kcal > 0 && (
-                              <span className="flex items-center justify-center gap-1 pt-1 text-sm font-semibold text-link">
-                                Ver de onde vieram <ChevronRight className="size-4" />
-                              </span>
-                            )}
-                          </button>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
+                  {/* Tocar abre todos os nutrientes do dia e de onde vieram */}
+                  <button onClick={() => setBreakdownOpen(true)} aria-haspopup="dialog" className="grid w-full grid-cols-3 gap-3 text-left active:opacity-70">
+                    <MiniBar label="Carboidrato" value={t.carbs} max={goal.carbs_g} color="var(--color-lavender)" />
+                    <MiniBar label="Proteína" value={t.protein} max={goal.protein_g} color="var(--color-pink)" />
+                    <MiniBar label="Gordura" value={t.fat} max={goal.fat_g} color="var(--color-violet)" />
+                  </button>
                 </Card>
               </motion.div>
 
@@ -285,7 +245,7 @@ function DayHome() {
         )}
       </AnimatePresence>
 
-      <Sheet open={breakdownOpen && !!day} onClose={() => setBreakdownOpen(false)} title="De onde vieram seus nutrientes">
+      <Sheet open={breakdownOpen && !!day} onClose={() => setBreakdownOpen(false)} title="Nutrientes do dia">
         {day && <DayBreakdown day={day} />}
       </Sheet>
       <EntrySheet entry={editing} meals={day?.meals ?? []} onClose={() => setEditing(null)} onChanged={load} />
@@ -297,10 +257,11 @@ function DayHome() {
 
 function DayBreakdown({ day }: { day: DayData }) {
   const rows = groupByName(day.meals.flatMap((m) => m.entries))
-  if (rows.length === 0) return <p className="py-6 text-center text-sm text-muted">Registre uma refeição para ver de onde vêm seus nutrientes.</p>
+  const g = day.goal
+  const goals = { kcal: day.kcal_target ?? g?.kcal ?? 0, carbs: g?.carbs_g ?? 0, protein: g?.protein_g ?? 0, fat: g?.fat_g ?? 0, sodium: g?.sodium_mg ?? 0, fiber: g?.fiber_g || 25 }
+  if (rows.length === 0) return <p className="py-6 text-center text-sm text-muted">Nenhuma refeição registrada.</p>
   return (
     <div className="space-y-6">
-      <p className="-mt-1 text-sm text-muted">Quais alimentos mais pesaram em cada nutriente hoje.</p>
       {NUTRIENTS.map((n) => {
         const total = rows.reduce((a, r) => a + (r[n.key] || 0), 0)
         return (
@@ -310,7 +271,7 @@ function DayBreakdown({ day }: { day: DayData }) {
                 <span className="size-2.5 rounded-full" style={{ background: n.color }} aria-hidden />
                 {n.label}
               </h3>
-              <span className="text-sm font-semibold text-muted">{fmtAmount(total, n.unit)}</span>
+              <span className="text-sm text-muted"><strong className="text-ink">{fmtKcal(total)}</strong> / {fmtAmount(goals[n.key], n.unit)}</span>
             </div>
             <RankBars rows={rows} nutrient={n.key} limit={3} />
           </section>
@@ -332,15 +293,14 @@ function QuickCards({ day, date }: { day: DayData; date: string }) {
 
   return (
     <div className="grid auto-cols-fr grid-flow-col gap-2">
-      {has('workouts') && <QuickTile icon={Dumbbell} label="Treinar" hint={trained ? `${day.trainings.length === 1 ? 'Feito' : `${day.trainings.length} feitos`} ✓` : isToday ? 'Agora ou já feito' : 'Registrar'} done={trained} onClick={openTrain} />}
+      {has('workouts') && <QuickTile icon={Dumbbell} label="Treinar" done={trained} onClick={openTrain} />}
       <QuickTile
         icon={Utensils}
-        label="Registrar refeição"
-        hint={meal ? (meal.kcal > 0 ? `${meal.name} · ${fmtKcal(meal.kcal)} kcal` : meal.name) : 'Adicionar'}
+        label={meal?.name ?? 'Refeição'}
         onClick={() => navigate(`/adicionar?${new URLSearchParams({ ...(meal ? { refeicao: String(meal.id) } : {}), ...(isToday ? {} : { data: date }) })}`)}
       />
       {/* Sem Treinos, o espaço vira pesar */}
-      {has('weight') && !has('workouts') && <QuickTile icon={Scale} label="Registrar peso" hint="Leva 5 segundos" onClick={() => navigate('/progresso?aba=peso&registrar=1')} />}
+      {has('weight') && !has('workouts') && <QuickTile icon={Scale} label="Peso" onClick={() => navigate('/progresso?aba=peso&registrar=1')} />}
     </div>
   )
 }
@@ -414,18 +374,27 @@ function HomeSkeleton() {
   )
 }
 
-/* ───────────── Peso ───────────── */
+/* ───────────── Resumo do dia ───────────── */
 
-function Stat({ value, label, prefix = '', icon }: { value: number; label: string; prefix?: string; icon?: ReactNode }) {
+function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <div>
-      <p className="flex items-center justify-center gap-1 font-bold">
-        {icon}
-        {value > 0 ? prefix : ''}
-        {fmtKcal(value)}
-      </p>
-      <p className="text-muted">{label}</p>
-    </div>
+    <p className="flex items-center justify-between gap-3 py-2">
+      <span className="text-muted">{label}</span>
+      <span className="font-bold">{value}</span>
+    </p>
+  )
+}
+
+/** Macro do dia: nome, barra e quanto já comeu */
+function MiniBar({ label, value, max, color }: { label: string; value: number; max: number; color: string }) {
+  return (
+    <span className="min-w-0">
+      <span className="block truncate text-xs text-muted">{label}</span>
+      <span className="my-1.5 block h-1.5 overflow-hidden rounded-full bg-soft">
+        <span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${max > 0 ? Math.min((value / max) * 100, 100) : 0}%`, background: color }} />
+      </span>
+      <span className="block truncate text-xs"><strong>{Math.round(value)}</strong><span className="text-muted">/{Math.round(max)} g</span></span>
+    </span>
   )
 }
 

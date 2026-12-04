@@ -175,62 +175,28 @@ function QuickActions({ open, onClose }: { open: boolean; onClose: () => void })
 
   return (
     <Sheet open={open} onClose={onClose} title="Registrar">
-      <div className="space-y-5">
-        {/* As ações principais dos módulos ligados */}
-        <div className="grid auto-cols-fr grid-flow-col gap-2 empty:hidden">
-          {has('workouts') && <QuickTile icon={Dumbbell} label="Treinar" hint="Agora ou já feito" onClick={() => { onClose(); openTrain() }} />}
-          {food && <QuickTile icon={Utensils} label="Refeição" hint={suggested?.name ?? 'Registrar'} onClick={() => go(suggested ? `/adicionar?refeicao=${suggested.id}` : '/adicionar')} />}
-          {food && <QuickTile icon={Droplet} label="Água" hint="+250 ml" tone="water" disabled={busy} onClick={() => water(250)} />}
-        </div>
-
+      <div className="space-y-3">
         {food && ai?.available && (
-          <button onClick={() => go(`/adicionar?foto=1${suggested ? `&refeicao=${suggested.id}` : ''}`)} className="flex w-full items-center gap-3 rounded-2xl bg-primary/10 px-4 py-3 text-left ring-1 ring-primary/25 active:scale-[0.98]">
-            <Camera className="size-5 text-link" />
-            <span className="flex-1 font-semibold">Fotografar o prato</span>
-            <span className="text-xs text-muted">a IA conta as calorias</span>
+          <button onClick={() => go(`/adicionar?foto=1${suggested ? `&refeicao=${suggested.id}` : ''}`)} className="flex h-14 w-full items-center justify-center gap-2.5 rounded-2xl bg-primary font-bold text-white active:scale-[0.98]">
+            <Camera className="size-5" /> Fotografar o prato
           </button>
         )}
-
-        {food && meals && meals.filter((m) => m.active).length > 1 && (
-          <div>
-            <p className="mb-2 text-sm font-semibold text-muted">Outra refeição</p>
-            <div className="flex flex-wrap gap-2">
-              {meals
-                .filter((m) => m.active && m.id !== suggested?.id)
-                .map((m) => (
-                  <button key={m.id} onClick={() => go(`/adicionar?refeicao=${m.id}`)} className="rounded-full bg-soft px-3.5 py-2 text-sm font-semibold active:scale-95">
-                    {m.name}
-                  </button>
-                ))}
-            </div>
-          </div>
-        )}
-
-        {food && <div>
-          <p className="mb-2 text-sm font-semibold text-muted">Outra quantidade de água</p>
-          <div className="grid grid-cols-3 gap-2">
-            {[200, 300, 500].map((v) => (
-              <button key={v} disabled={busy} onClick={() => water(v)} className="h-11 rounded-xl bg-water/15 text-sm font-bold text-water-ink active:scale-95 disabled:opacity-50">
-                +{v} ml
-              </button>
-            ))}
-          </div>
-        </div>}
-
-        {has('weight') && <button onClick={() => go('/progresso?aba=peso&registrar=1')} className="flex w-full items-center gap-3 rounded-2xl bg-soft px-4 py-3 text-left active:scale-[0.98]">
-          <Scale className="size-5 text-link" />
-          <span className="flex-1 font-semibold">Registrar peso</span>
-        </button>}
+        {/* Uma ação por módulo ligado; o resto (outra refeição, outra quantidade) se ajusta na própria tela */}
+        <div className="grid auto-cols-fr grid-flow-col gap-2">
+          {food && <QuickTile icon={Utensils} label="Refeição" onClick={() => go(suggested ? `/adicionar?refeicao=${suggested.id}` : '/adicionar')} />}
+          {has('workouts') && <QuickTile icon={Dumbbell} label="Treino" onClick={() => { onClose(); openTrain() }} />}
+          {food && <QuickTile icon={Droplet} label="+250 ml" tone="water" disabled={busy} onClick={() => water(250)} />}
+          {has('weight') && <QuickTile icon={Scale} label="Peso" onClick={() => go('/progresso?aba=peso&registrar=1')} />}
+        </div>
       </div>
     </Sheet>
   )
 }
 
-/** Atalho grande (ícone + nome + dica). */
-export function QuickTile({ icon: Icon, label, hint, onClick, tone = 'primary', disabled, done }: {
+/** Atalho grande (ícone + nome). */
+export function QuickTile({ icon: Icon, label, onClick, tone = 'primary', disabled, done }: {
   icon: LucideIcon
   label: string
-  hint: string
   onClick: () => void
   tone?: 'primary' | 'water'
   disabled?: boolean
@@ -248,7 +214,6 @@ export function QuickTile({ icon: Icon, label, hint, onClick, tone = 'primary', 
         {done && <span className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full bg-primary text-white ring-2 ring-surface"><Check className="size-3" strokeWidth={3.5} /></span>}
       </span>
       <span className="w-full truncate text-sm font-bold">{label}</span>
-      <span className="w-full truncate text-xs leading-tight text-muted">{hint}</span>
     </motion.button>
   )
 }

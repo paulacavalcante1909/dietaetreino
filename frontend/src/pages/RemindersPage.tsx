@@ -111,34 +111,33 @@ export function RemindersPage() {
             {on ? <Bell className="size-5" /> : <BellOff className="size-5" />}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-bold">{on ? 'Ativados neste aparelho' : 'Desligados neste aparelho'}</p>
-            <p className="text-xs text-muted">Cada lembrete só chega se ainda fizer sentido.</p>
+            <p className="font-bold">{on ? 'Ligados neste celular' : 'Desligados neste celular'}</p>
           </div>
         </div>
         <div className="mt-4">
           {state === 'ios-install' ? (
             <p className="rounded-2xl bg-soft p-3 text-sm">
-              No iPhone, os lembretes funcionam com o app instalado: toque em <Share className="inline size-4 align-text-bottom" /> <strong>Compartilhar</strong> → <strong>Adicionar à Tela de Início</strong> e abra o app por lá.
+              Toque em <Share className="inline size-4 align-text-bottom" /> <strong>Compartilhar</strong> → <strong>Adicionar à Tela de Início</strong> e abra o app por lá.
             </p>
           ) : state === 'unsupported' ? (
-            <p className="rounded-2xl bg-soft p-3 text-sm">Este navegador não recebe lembretes. No Android, use o Chrome; no iPhone, instale o app na Tela de Início.</p>
+            <p className="rounded-2xl bg-soft p-3 text-sm">Este navegador não recebe lembretes. Use o Chrome ou instale o app.</p>
           ) : state === 'denied' ? (
-            <p className="rounded-2xl bg-soft p-3 text-sm">As notificações estão bloqueadas para o app. Libere nas configurações do celular (Notificações → Dieta & Treino) e volte aqui.</p>
+            <p className="rounded-2xl bg-soft p-3 text-sm">Libere em Configurações do celular → Notificações → Dieta & Treino.</p>
           ) : on ? (
             <Button variant="ghost" onClick={disable} loading={busy}>
-              <BellOff className="size-5" /> Desligar neste aparelho
+              <BellOff className="size-5" /> Desligar
             </Button>
           ) : (
             <Button onClick={enable} loading={busy} disabled={!available}>
-              <Bell className="size-5" /> Ativar lembretes
+              <Bell className="size-5" /> Ligar lembretes
             </Button>
           )}
         </div>
       </Card>
 
-      <div className={`space-y-5 transition-opacity ${on ? '' : 'pointer-events-none opacity-50'}`} aria-disabled={!on}>
+      {on && <div className="space-y-5">
         {has('food') && <Section icon={<UtensilsCrossed className="size-4" />} title="Refeições">
-          <ToggleRow label="Antes de cada refeição" hint="Usa os horários de Refeições do dia" value={s.meals} onChange={(v) => set('meals', v)}>
+          <ToggleRow label="Antes de cada refeição" value={s.meals} onChange={(v) => set('meals', v)}>
             <SubRow label="Avisar">
               <Segmented options={[5, 10, 15, 30]} value={s.meals_lead} onChange={(v) => set('meals_lead', v)} format={(n) => `${n} min`} />
             </SubRow>
@@ -146,18 +145,17 @@ export function RemindersPage() {
               Horários das refeições <ChevronRight className="size-4" />
             </Link>
           </ToggleRow>
-          <ToggleRow label="Refeição esquecida" hint="1 h depois do horário, se nada foi registrado" value={s.missed_meal} onChange={(v) => set('missed_meal', v)} />
+          <ToggleRow label="Refeição esquecida" hint="1 h depois do horário" value={s.missed_meal} onChange={(v) => set('missed_meal', v)} />
         </Section>}
 
         {has('food') && <Section icon={<Droplet className="size-4" />} title="Água">
-          <ToggleRow label="Lembrar de beber água" hint="Só se estiver atrás da meta naquele horário" value={s.water} onChange={(v) => set('water', v)}>
-            <p className="text-xs font-semibold text-muted">Confiro sua água nestes horários</p>
+          <ToggleRow label="Lembrar de beber água" value={s.water} onChange={(v) => set('water', v)}>
             <TimesEditor times={s.water_times} onChange={(v) => set('water_times', v)} />
           </ToggleRow>
         </Section>}
 
         {has('workouts') && <Section icon={<Dumbbell className="size-4" />} title="Treino">
-          <ToggleRow label="Hora do treino" hint="Todos os dias, se ainda não treinou" value={s.workout} onChange={(v) => set('workout', v)}>
+          <ToggleRow label="Hora do treino" value={s.workout} onChange={(v) => set('workout', v)}>
             <SubRow label="Horário do treino">
               <TimeInput value={s.workout_time ?? '18:30'} onChange={(v) => set('workout_time', v)} label="Horário do treino" big />
             </SubRow>
@@ -165,11 +163,11 @@ export function RemindersPage() {
               <Segmented options={[0, 10, 30]} value={s.workout_lead} onChange={(v) => set('workout_lead', v)} format={(n) => (n === 0 ? 'Na hora' : `${n} min antes`)} />
             </SubRow>
           </ToggleRow>
-          <ToggleRow label="Treino em risco" hint="Sábado, se faltam treinos para a meta · 20h, se a sequência vai quebrar" value={s.workout_risk} onChange={(v) => set('workout_risk', v)} />
+          <ToggleRow label="Meta da semana em risco" value={s.workout_risk} onChange={(v) => set('workout_risk', v)} />
         </Section>}
 
         <Section icon={<Scale className="size-4" />} title={has('weight') ? 'Peso e resumo' : 'Resumo'}>
-          <ToggleRow label="Resumo da semana" hint="Domingo às 10h: como foi a semana que passou" value={s.weekly_summary} onChange={(v) => set('weekly_summary', v)} />
+          <ToggleRow label="Resumo da semana" hint="Domingo às 10h" value={s.weekly_summary} onChange={(v) => set('weekly_summary', v)} />
           {has('weight') && <ToggleRow label="Pesagem semanal" hint={`Toda ${WEEKDAY_NAMES[s.weigh_day]} às ${s.weigh_time}`} value={s.weigh_in} onChange={(v) => set('weigh_in', v)}>
             <SubRow label="Dia">
               <div className="grid grid-cols-7 gap-1 rounded-xl bg-surface p-1">
@@ -184,26 +182,22 @@ export function RemindersPage() {
               <TimeInput value={s.weigh_time} onChange={(v) => set('weigh_time', v)} label="Horário da pesagem" big />
             </SubRow>
           </ToggleRow>}
-          {has('food') && <ToggleRow label="Resumo da noite" hint="21h: calorias e proteína do dia" value={s.night_summary} onChange={(v) => set('night_summary', v)} />}
+          {has('food') && <ToggleRow label="Resumo da noite" hint="21h" value={s.night_summary} onChange={(v) => set('night_summary', v)} />}
         </Section>
 
         {has('fasting') && <Section icon={<Hourglass className="size-4" />} title="Jejum">
-          <ToggleRow label="Meta de jejum concluída" hint="Só para quem ativou o jejum" value={s.fast_done} onChange={(v) => set('fast_done', v)} />
-          <ToggleRow label="Janela fechando" hint="30 min antes do fim da janela de alimentação" value={s.window_closing} onChange={(v) => set('window_closing', v)} />
+          <ToggleRow label="Jejum concluído" value={s.fast_done} onChange={(v) => set('fast_done', v)} />
+          <ToggleRow label="Hora de parar de comer" hint="30 min antes" value={s.window_closing} onChange={(v) => set('window_closing', v)} />
         </Section>}
 
         {has('groups') && <Section icon={<Users className="size-4" />} title="Grupos">
-          <ToggleRow label="Reações e comentários" hint="No seu treino compartilhado" value={s.group_activity} onChange={(v) => set('group_activity', v)} />
-          <ToggleRow label="Passaram você no placar" hint="Quando alguém fica à sua frente" value={s.group_overtaken} onChange={(v) => set('group_overtaken', v)} />
-          <ToggleRow label="Cada treino novo no grupo" hint="Quando alguém do grupo postar um treino" value={s.group_posts} onChange={(v) => set('group_posts', v)} />
+          <ToggleRow label="Reações e comentários" value={s.group_activity} onChange={(v) => set('group_activity', v)} />
+          <ToggleRow label="Passaram você no placar" value={s.group_overtaken} onChange={(v) => set('group_overtaken', v)} />
+          <ToggleRow label="Treinos novos no grupo" value={s.group_posts} onChange={(v) => set('group_posts', v)} />
         </Section>}
 
-        <Section icon={<Moon className="size-4" />} title="Sem exagero">
+        <Section icon={<Moon className="size-4" />} title="Não perturbe">
           <div className="space-y-2 px-4 py-3">
-            <span className="block">
-              <span className="block text-sm font-semibold">Não perturbe</span>
-              <span className="block text-xs text-muted">Nada chega nesse intervalo</span>
-            </span>
             <span className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm text-muted">
               <TimeInput value={s.quiet_start} onChange={(v) => set('quiet_start', v)} label="Início do não perturbe" big />
               até
@@ -211,7 +205,7 @@ export function RemindersPage() {
             </span>
           </div>
         </Section>
-      </div>
+      </div>}
     </div>
   )
 }
@@ -227,13 +221,13 @@ function Section({ icon, title, children }: { icon: ReactNode; title: string; ch
   )
 }
 
-function ToggleRow({ label, hint, value, onChange, children }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void; children?: ReactNode }) {
+function ToggleRow({ label, hint, value, onChange, children }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; children?: ReactNode }) {
   return (
     <div className="px-4 py-3">
       <div className="flex items-center justify-between gap-4">
         <span className="min-w-0">
           <span className="block text-sm font-semibold">{label}</span>
-          <span className="block text-xs text-muted">{hint}</span>
+          {hint && <span className="block text-xs text-muted">{hint}</span>}
         </span>
         <button
           role="switch"

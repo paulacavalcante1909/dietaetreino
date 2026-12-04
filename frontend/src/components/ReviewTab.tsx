@@ -50,7 +50,6 @@ const num = (n: number, d = 1) => Math.abs(n).toLocaleString('pt-BR', { minimumF
 const ten = (n: number) => fmtKcal(Math.round(Math.abs(n) / 10) * 10)
 const short = (s: string) => parseIso(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '')
 const sunday = (iso: string) => addDays(iso, -parseIso(iso).getDay())
-const kgWeek = (r: number) => (Math.abs(r) < 0.05 ? 'peso parado' : `${r < 0 ? 'perder' : 'ganhar'} ~${num(r)} kg por semana`)
 
 /** Aba Resumo: a semana em uma tela (peso, balanço, constância), o gasto real e até 3 dicas com ação. */
 export function ReviewTab() {
@@ -99,7 +98,7 @@ export function ReviewTab() {
 
           {r.insights.length > 0 && (
             <section>
-              <h2 className="mb-2 px-1 text-xs font-bold tracking-wider text-muted uppercase">O que reparamos</h2>
+              <h2 className="mb-2 px-1 text-xs font-bold tracking-wider text-muted uppercase">Dicas</h2>
               <ul className="space-y-2">
                 <AnimatePresence initial={false}>
                   {r.insights.map((i) => (
@@ -141,7 +140,7 @@ function Box({ to, label, tone, value, hint }: { to: string; label: string; tone
 
 function WeightBox({ r }: { r: Review }) {
   const rate = r.weight!.rate_kg_week
-  if (rate === null) return <Box to="/progresso?aba=peso&registrar=1" label="Peso" tone="neutral" value="—" hint="Pese-se 2x por semana para ver o ritmo" />
+  if (rate === null) return <Box to="/progresso?aba=peso&registrar=1" label="Peso" tone="neutral" value="—" hint="Pese-se 2x na semana" />
   const flat = Math.abs(rate) < 0.1
   return (
     <Box
@@ -149,16 +148,16 @@ function WeightBox({ r }: { r: Review }) {
       label="Peso"
       tone={paceTone(r.objective, rate)}
       value={flat ? 'Estável' : <>{rate < 0 ? <TrendingDown className="size-5" /> : <TrendingUp className="size-5" />}{rate < 0 ? '−' : '+'}{num(rate)} kg</>}
-      hint={flat ? 'pela tendência das pesagens' : 'por semana, pela tendência'}
+      hint={flat ? 'esta semana' : 'por semana'}
     />
   )
 }
 
 function BalanceBox({ r }: { r: Review }) {
   const b = r.food!.balance
-  if (!b) return <Box to="/progresso?aba=semana" label="Comida × gasto" tone="neutral" value="—" hint="Usa os dias já encerrados com refeições" />
+  if (!b) return <Box to="/progresso?aba=semana" label="Comida" tone="neutral" value="—" hint="Registre suas refeições" />
   const perDay = b.kcal / b.days
-  return <Box to="/progresso?aba=semana" label="Comida × gasto" tone={balanceTone(r.objective, perDay)} value={`${perDay >= 0 ? '−' : '+'}${ten(perDay)} kcal`} hint={`por dia, ${perDay >= 0 ? 'abaixo' : 'acima'} do que gasta`} />
+  return <Box to="/progresso?aba=semana" label="Comida" tone={balanceTone(r.objective, perDay)} value={`${perDay >= 0 ? '−' : '+'}${ten(perDay)} kcal`} hint={`${perDay >= 0 ? 'abaixo' : 'acima'} do gasto por dia`} />
 }
 
 /** Constância: sem registro não há conta; aqui aparece o que falta */
@@ -211,13 +210,13 @@ function RealCard({ real, onChanged }: { real: Real; onChanged: () => void }) {
     }
   }
 
-  const head = (title: ReactNode, text: ReactNode, tone: Tone = 'neutral') => (
+  const head = (title: ReactNode, text: ReactNode = null, tone: Tone = 'neutral') => (
     <div className="flex items-start gap-3">
       <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${TONE_BG[tone]}`}><Gauge className="size-5" /></span>
       <div className="min-w-0 flex-1">
         <p className="text-xs font-semibold text-muted">Seu gasto real</p>
         <p className="text-lg leading-snug font-extrabold">{title}</p>
-        <p className="mt-0.5 text-sm text-muted">{text}</p>
+        {text && <p className="mt-0.5 text-sm text-muted">{text}</p>}
       </div>
     </div>
   )
@@ -225,7 +224,7 @@ function RealCard({ real, onChanged }: { real: Real; onChanged: () => void }) {
   if (real.state === 'profile')
     return (
       <Card className="space-y-3">
-        {head('Quanto você gasta de verdade?', 'Complete seus dados (sexo, nascimento, altura e peso) para começar.')}
+        {head('Quanto você gasta de verdade?', null)}
         <Link to="/ajustes?abrir=dados" className="flex h-11 items-center justify-center rounded-2xl bg-soft text-sm font-bold text-link">Completar meus dados</Link>
       </Card>
     )
@@ -233,26 +232,26 @@ function RealCard({ real, onChanged }: { real: Real; onChanged: () => void }) {
   if (real.state === 'collecting')
     return (
       <Card className="space-y-3">
-        {head('Estamos calculando', 'Comparando o que você come com o que a balança mostra, dá para saber quanto seu corpo gasta de verdade.')}
+        {head('Estamos calculando')}
         <Progress label="Dias com refeições" n={real.days} of={real.need_days} />
         <Progress label="Pesagens em 3 semanas" n={real.weigh_ins} of={real.need_weigh_ins} />
-        {real.days >= real.need_days && real.weigh_ins >= real.need_weigh_ins && <p className="text-xs text-muted">Falta só a balança cobrir 2 semanas.</p>}
+        {real.days >= real.need_days && real.weigh_ins >= real.need_weigh_ins && <p className="text-xs text-muted">Falta completar 2 semanas de pesagens.</p>}
       </Card>
     )
 
-  if (real.state === 'unstable') return <Card>{head('Quase lá', 'Suas pesagens estão oscilando bastante. Pese-se sempre no mesmo horário (de manhã, em jejum) que o número aparece.')}</Card>
+  if (real.state === 'unstable') return <Card>{head('Quase lá', 'Pese-se sempre de manhã, em jejum.')}</Card>
 
   if (real.state === 'implausible')
     return (
       <Card>
-        {head('A conta e a balança não batem', <>Pelos registros (média de {fmtKcal(real.avg_kcal)} kcal por dia), o esperado era {kgWeek(real.expected_kg_week)}. A balança mostra {kgWeek(real.rate_kg_week)}. Pode ser retenção de líquido ou alguma refeição que ficou sem registrar.</>)}
+        {head('A conta e a balança não batem', 'Pode ser retenção de líquido ou refeição sem registrar.')}
       </Card>
     )
 
   if (!real.differs)
     return (
       <Card className="space-y-3">
-        {head(<>~{fmtKcal(real.current)} kcal por dia ✓</>, 'A balança confirma esse número: suas contas estão certas.', 'good')}
+        {head(<>~{fmtKcal(real.current)} kcal por dia ✓</>, 'Confirmado pela balança.', 'good')}
         {real.suggested_kcal && <Suggest real={real} busy={busy} onApply={apply} />}
       </Card>
     )
@@ -260,8 +259,8 @@ function RealCard({ real, onChanged }: { real: Real; onChanged: () => void }) {
   return (
     <Card className="space-y-3">
       {head(
-        <>~{fmtKcal(real.real)} kcal por dia, não {fmtKcal(real.current)}</>,
-        <>Comendo em média {fmtKcal(real.avg_kcal)} kcal, o esperado era {kgWeek(real.expected_kg_week)}. A balança mostra {kgWeek(real.rate_kg_week)}: você gasta {real.real > real.current ? 'mais' : 'menos'} do que a fórmula estima.</>,
+        <>~{fmtKcal(real.real)} kcal por dia</>,
+        <>Pela balança, você gasta {real.real > real.current ? 'mais' : 'menos'} que os {fmtKcal(real.current)} estimados.</>,
       )}
       <Suggest real={real} busy={busy} onApply={apply} />
     </Card>
@@ -278,8 +277,8 @@ function Suggest({ real, busy, onApply }: { real: Real; busy: boolean; onApply: 
           <span><span className="block text-xs text-muted">sugerida</span><span className="font-bold text-link">{fmtKcal(real.suggested_kcal)} kcal</span></span>
         </div>
       )}
-      <Button onClick={onApply} loading={busy}>{real.suggested_kcal ? 'Ajustar minha meta' : 'Usar este gasto nas contas'}</Button>
-      <p className="text-center text-xs text-muted">Nada muda sem você aceitar. É uma estimativa e não substitui nutricionista.</p>
+      <Button onClick={onApply} loading={busy}>{real.suggested_kcal ? 'Ajustar minha meta' : 'Usar este número'}</Button>
+      <p className="text-center text-xs text-muted">Estimativa. Não substitui nutricionista.</p>
     </>
   )
 }

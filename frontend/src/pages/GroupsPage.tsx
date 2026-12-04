@@ -48,7 +48,7 @@ export function GroupsPage() {
 
       {!groups && <div className="h-28 animate-pulse rounded-2xl bg-soft" />}
       {groups?.length === 0 && (
-        <EmptyState title="Treinar junto motiva mais" text="Crie um desafio com amigas e amigos: cada treino registrado com foto vale ponto, e o placar mostra quem está treinando mais.">
+        <EmptyState title="Treinar junto motiva mais" text="Cada treino com foto vale ponto.">
           <div className="grid w-full grid-cols-2 gap-2">
             <Button onClick={() => setCreating(true)}>
               <Plus className="size-5" /> Criar grupo
@@ -88,7 +88,7 @@ export function GroupList({ title, groups, onOpen }: { title: string; groups: Gr
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-soft text-2xl">{g.emoji}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-bold">{g.name}</span>
-                  <span className="block truncate text-xs text-muted">{periodLabel(g)} · {g.members_count} {g.members_count === 1 ? 'pessoa' : 'pessoas'}</span>
+                  <span className="block truncate text-xs text-muted">{g.members_count} {g.members_count === 1 ? 'pessoa' : 'pessoas'}{left(g)}</span>
                 </span>
                 <ChevronRight className="size-5 shrink-0 text-muted" />
               </div>
@@ -103,18 +103,18 @@ export function GroupList({ title, groups, onOpen }: { title: string; groups: Gr
                       </span>
                       <span className="min-w-0">
                         <span className="block truncate text-xs font-semibold">{r.user.name.split(' ')[0]}</span>
-                        <span className="block text-xs text-muted">{r.points} pts</span>
+                        <span className="block text-xs text-muted">{r.points} {r.points === 1 ? 'ponto' : 'pontos'}</span>
                       </span>
                     </span>
                   ))}
                   {g.top.length < 3 && Array.from({ length: 3 - g.top.length }).map((_, i) => <span key={i} className="flex-1" />)}
                 </div>
               ) : (
-                <p className="mt-3 text-xs text-muted">Ninguém pontuou ainda. Seja a primeira pessoa! 💪</p>
+                <p className="mt-3 text-sm font-semibold text-link">Comece na frente: poste um treino 💪</p>
               )}
-              <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-soft px-3 py-2 text-xs font-semibold text-link">
-                <Trophy className="size-3.5" /> {g.my_position ? `Você está em ${g.my_position}º · ${g.my_points} ${g.my_points === 1 ? 'ponto' : 'pontos'}` : 'Você ainda não pontuou'}
-              </p>
+              {!!g.my_position && !g.top.some((r) => r.position === g.my_position) && <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-soft px-3 py-2 text-xs font-semibold text-link">
+                <Trophy className="size-3.5" /> Você está em {g.my_position}º
+              </p>}
             </button>
           </li>
         ))}
@@ -123,22 +123,29 @@ export function GroupList({ title, groups, onOpen }: { title: string; groups: Gr
   )
 }
 
-/** Barra fina de dias do desafio (grupo sem fim: o mês) */
-function DaysBar({ group }: { group: GroupSummary }) {
+/** Dias do desafio: em que dia está, de quantos (grupo sem fim: o mês) */
+function daysOf(group: GroupSummary) {
   const day = (d: string) => new Date(`${d}T12:00`).getTime()
   const now = new Date()
   now.setHours(12, 0, 0, 0)
   const start = group.ends_on ? day(group.starts_on) : Math.max(day(group.starts_on), new Date(now.getFullYear(), now.getMonth(), 1, 12).getTime())
   const end = group.ends_on ? day(group.ends_on) : new Date(now.getFullYear(), now.getMonth() + 1, 0, 12).getTime()
   const total = Math.round((end - start) / 864e5) + 1
-  const cur = Math.min(total, Math.max(0, Math.round((now.getTime() - start) / 864e5) + 1))
-  const left = Math.max(0, Math.round((end - now.getTime()) / 864e5))
+  return { total, cur: Math.min(total, Math.max(0, Math.round((now.getTime() - start) / 864e5) + 1)), left: Math.max(0, Math.round((end - now.getTime()) / 864e5)) }
+}
+
+function left(g: GroupSummary) {
+  if (g.status === 'ended') return ' · encerrado'
+  if (g.status === 'upcoming') return ` · começa em ${periodLabel(g).split(' – ')[0]}`
+  const n = daysOf(g).left
+  return n === 0 ? ' · último dia' : ` · ${n === 1 ? 'falta 1 dia' : `faltam ${n} dias`}`
+}
+
+function DaysBar({ group }: { group: GroupSummary }) {
+  const { cur, total } = daysOf(group)
   return (
-    <div className="mt-3">
-      <div className="h-1.5 overflow-hidden rounded-full bg-soft">
-        <div className="h-full rounded-full bg-gradient-to-r from-orchid to-primary" style={{ width: `${(cur / total) * 100}%` }} />
-      </div>
-      <p className="mt-1 text-right text-[11px] text-muted">{cur > 0 ? `dia ${cur} de ${total} · ${left === 0 ? 'último dia' : `faltam ${left}`}` : 'ainda não começou'}</p>
+    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-soft">
+      <div className="h-full rounded-full bg-gradient-to-r from-orchid to-primary" style={{ width: `${(cur / total) * 100}%` }} />
     </div>
   )
 }
@@ -158,6 +165,7 @@ function CreateGroupSheet({ open, onClose, onCreated }: { open: boolean; onClose
   const [end, setEnd] = useState(monthEnd)
   const [minMinutes, setMinMinutes] = useState(0)
   const [scoring, setScoring] = useState<'day' | 'workout'>('day')
+  const [more, setMore] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
 
@@ -193,7 +201,7 @@ function CreateGroupSheet({ open, onClose, onCreated }: { open: boolean; onClose
           </div>
         </div>
         <div>
-          <p className="mb-1.5 text-sm font-medium text-muted">Duração do desafio</p>
+          <p className="mb-1.5 text-sm font-medium text-muted">Duração</p>
           <div className="flex flex-wrap gap-1.5">
             <button className={chip(period === 'month')} onClick={() => setPeriod('month')}>Até o fim do mês</button>
             <button className={chip(period === '30')} onClick={() => setPeriod('30')}>30 dias</button>
@@ -206,27 +214,31 @@ function CreateGroupSheet({ open, onClose, onCreated }: { open: boolean; onClose
               <Field label="Termina" name="ends_on" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
             </div>
           )}
-          {period === 'none' && <p className="mt-1.5 text-xs text-muted">O placar mostra o mês atual e o geral.</p>}
         </div>
+        {more ? (
+          <>
         <div>
-          <p className="mb-1.5 text-sm font-medium text-muted">Como pontua</p>
+          <p className="mb-1.5 text-sm font-medium text-muted">Pontos</p>
           <div className="flex gap-1 rounded-xl bg-soft p-1">
-            {([['day', '1 ponto por dia'], ['workout', 'Cada treino conta']] as const).map(([k, l]) => (
+            {([['day', '1 por dia'], ['workout', '1 por treino']] as const).map(([k, l]) => (
               <button key={k} onClick={() => setScoring(k)} className={`h-9 flex-1 rounded-lg text-sm font-semibold ${scoring === k ? 'bg-primary text-white' : 'text-muted'}`}>{l}</button>
             ))}
           </div>
-          <p className="mt-1.5 text-xs text-muted">{scoring === 'day' ? 'Vários treinos no mesmo dia valem 1 ponto.' : 'Musculação de manhã + corrida à noite = 2 pontos.'} Dá para mudar depois.</p>
         </div>
         <div>
-          <p className="mb-1.5 text-sm font-medium text-muted">Treino conta a partir de</p>
+          <p className="mb-1.5 text-sm font-medium text-muted">Tempo mínimo do treino</p>
           <div className="flex gap-1 rounded-xl bg-soft p-1">
             {[0, 20, 30, 45].map((m) => (
               <button key={m} onClick={() => setMinMinutes(m)} className={`h-9 flex-1 rounded-lg text-sm font-semibold ${minMinutes === m ? 'bg-primary text-white' : 'text-muted'}`}>{m === 0 ? 'Qualquer' : `${m} min`}</button>
             ))}
           </div>
         </div>
-        <p className="rounded-2xl bg-soft p-3 text-xs text-muted">Só vale treino postado <strong className="text-ink">com foto</strong>. Só os treinos aparecem no grupo: alimentação, peso e jejum nunca.</p>
+          </>
+        ) : (
+          <button onClick={() => setMore(true)} className="text-sm font-semibold text-link">Mais opções</button>
+        )}
         <Button onClick={create} loading={saving} disabled={!name.trim()}>Criar e convidar</Button>
+        <p className="text-center text-xs text-muted">O grupo só vê os treinos que você postar.</p>
       </div>
     </Sheet>
   )

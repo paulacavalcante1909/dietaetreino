@@ -6,24 +6,11 @@ import { api, ApiError } from '../lib/api'
 import { addDays } from '../lib/date'
 import { entryQtyLabel } from '../lib/nutrition'
 import type { DayMeal, Entry } from '../lib/types'
-import { fmt, fmtKcal } from './Ring'
+import { fmtKcal } from './Ring'
 import { useToast } from './Toast'
 import { Card } from './ui'
 
-/** Siglas dos macros e sódio de um conjunto de itens: "C 20g · P 15g · G 8g · Na 300mg" */
-export function MacroLine({ entries, className = '' }: { entries: Entry[]; className?: string }) {
-  const sum = (k: 'carbs' | 'protein' | 'fat' | 'sodium') => entries.reduce((a, e) => a + (e[k] ?? 0), 0)
-  return (
-    <span className={`flex flex-wrap gap-x-2.5 text-xs font-medium text-muted ${className}`}>
-      <span>C {fmt(sum('carbs'))}g</span>
-      <span>P {fmt(sum('protein'))}g</span>
-      <span>G {fmt(sum('fat'))}g</span>
-      <span>Na {fmtKcal(sum('sodium'))}mg</span>
-    </span>
-  )
-}
-
-/** Itens de uma refeição: deslizar exclui, tocar edita; com o horário do registro. */
+/** Itens de uma refeição: deslizar exclui, tocar edita. */
 function EntryList({ meal, onEdit, onRemove }: { meal: DayMeal; onEdit: (e: Entry) => void; onRemove: (e: Entry) => void }) {
   return (
     <motion.ul initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden rounded-b-[var(--radius-card)] border-t border-line">
@@ -34,7 +21,6 @@ function EntryList({ meal, onEdit, onRemove }: { meal: DayMeal; onEdit: (e: Entr
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{e.name}</p>
                 <p className="truncate text-xs text-muted">
-                  {e.time && <span className="font-semibold">{e.time} · </span>}
                   {entryQtyLabel(e)}
                 </p>
               </div>
@@ -66,10 +52,10 @@ export function MealHistory({ meal, onEdit, onChange }: { meal: DayMeal; onEdit:
 
   return (
     <Card className="!p-0">
-      {/* Uma linha: quanto já comeu nesta refeição; toque para ver os itens (e as macros) */}
+      {/* Uma linha: quanto já comeu nesta refeição; toque para ver os itens */}
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-2 px-4 py-3 text-left">
         <span className="min-w-0 flex-1 truncate text-sm">
-          Você já comeu <strong>{fmtKcal(meal.kcal)} kcal</strong> no {meal.name.toLowerCase()} · {meal.entries.length} {meal.entries.length === 1 ? 'item' : 'itens'}
+          Já registrado · <strong>{fmtKcal(meal.kcal)} kcal</strong>
         </span>
         <motion.span animate={{ rotate: open ? 180 : 0 }} className="shrink-0 text-muted">
           <ChevronDown className="size-5" />
@@ -78,7 +64,6 @@ export function MealHistory({ meal, onEdit, onChange }: { meal: DayMeal; onEdit:
       <AnimatePresence initial={false}>
         {open && (
           <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
-            <MacroLine entries={meal.entries} className="px-4 pb-2" />
             <EntryList meal={meal} onEdit={onEdit} onRemove={remove} />
           </motion.div>
         )}
@@ -128,16 +113,13 @@ export function MealCard({ meal, date, onEdit, onChange }: { meal: DayMeal; date
         ) : (
           <div className="min-w-0">
             <p className="font-bold">{meal.name}</p>
-            <p className="flex flex-wrap items-baseline gap-x-2.5 text-sm text-muted">
-              <span className="font-semibold">{fmtKcal(meal.kcal)} kcal</span>
-              <MacroLine entries={meal.entries} />
-            </p>
+            <p className="text-sm text-muted">{fmtKcal(meal.kcal)} kcal</p>
           </div>
         )}
         <div className="flex shrink-0 items-center gap-2">
           {empty && meal.yesterday_count > 0 && (
             <button onClick={copyYesterday} disabled={copying} className="flex items-center gap-1 rounded-full bg-soft px-3 py-2 text-xs font-bold text-link active:scale-95 disabled:opacity-50">
-              <RotateCcw className="size-3.5" /> Repetir de ontem
+              <RotateCcw className="size-3.5" /> Igual a ontem
             </button>
           )}
           <button

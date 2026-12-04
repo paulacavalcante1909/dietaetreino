@@ -51,11 +51,10 @@ export function RemindersPrompt({ day }: { day: DayData }) {
 
   return (
     <Card className="!p-4">
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-link"><Bell className="size-5" /></span>
         <div className="min-w-0 flex-1">
-          <p className="font-bold">{food ? 'Quer um lembrete antes das refeições?' : 'Quer um lembrete na hora do treino?'}</p>
-          <p className="text-sm text-muted">{food ? (has('workouts') ? 'Também de água e treino.' : 'Também de água.') : 'Escolha o horário em Ajustes → Lembretes.'} Só chega se você ainda não registrou.</p>
+          <p className="font-bold">{food ? 'Lembrar você das refeições?' : 'Lembrar você de treinar?'}</p>
         </div>
         <button onClick={dismiss} aria-label="Agora não" className="-mt-1 -mr-1 flex size-9 shrink-0 items-center justify-center rounded-full text-muted active:bg-soft">
           <X className="size-5" />

@@ -77,7 +77,6 @@ export function CardioTimerPage() {
             <span className="inline-flex items-center gap-1.5 text-link"><span className="size-2 animate-pulse rounded-full bg-primary" /> Cronometrando</span>
           ) : 'Pausado'}
         </p>
-        {timer && <p className="mt-6 max-w-xs text-xs text-muted">Pode bloquear a tela: o tempo continua contando.</p>}
       </div>
 
       {/* Ações */}

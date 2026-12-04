@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion'
-import { fmt, fmtKcal } from './Ring'
+import { MacroWords } from './NutrientBreakdown'
+import { fmtKcal } from './Ring'
 import { fmtQty, nutrientsFor, num, portionLabel } from '../lib/nutrition'
 import type { FoodLite, Portion } from '../lib/types'
 
@@ -41,7 +42,7 @@ export function QuantityPicker({ food, portions, value, onChange, hideGrams }: P
     <div className="space-y-4">
       <div className={`flex flex-wrap gap-2 ${hideGrams ? 'hidden' : ''}`}>
         <Chip active={!portion} onClick={() => setUnit(null)}>
-          {food.base_unit === 'ml' ? 'mililitros (ml)' : 'gramas (g)'}
+          {food.base_unit === 'ml' ? 'ml' : 'gramas'}
         </Chip>
         {portions.map((p) => (
           <Chip key={p.id} active={portion?.id === p.id} onClick={() => setUnit(p)}>
@@ -70,18 +71,12 @@ export function QuantityPicker({ food, portions, value, onChange, hideGrams }: P
         </StepButton>
       </div>
 
-      {/* Resultado: kcal em destaque e os nutrientes numa linha discreta (siglas, como na tela inicial) */}
+      {/* Resultado: kcal em destaque e os nutrientes numa linha discreta */}
       <motion.div layout className="rounded-2xl bg-soft px-4 py-3 text-center">
         <p className="text-2xl font-extrabold">
           {fmtKcal(n.kcal)} <span className="text-base font-semibold text-muted">kcal</span>
         </p>
-        <p className="mt-0.5 flex flex-wrap justify-center gap-x-2.5 text-xs font-medium text-muted">
-          <span>C {fmt(n.carbs)}g</span>
-          <span>P {fmt(n.protein)}g</span>
-          <span>G {fmt(n.fat)}g</span>
-          <span>Na {fmtKcal(n.sodium)}mg</span>
-          <span>Fib {fmt(n.fiber)}g</span>
-        </p>
+        <MacroWords {...n} className="mt-0.5 justify-center" />
       </motion.div>
     </div>
   )

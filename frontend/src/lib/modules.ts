@@ -4,12 +4,12 @@ import type { User } from './types'
 /** Partes do app que dá para ligar e desligar (primeiro acesso e Ajustes). Desligar só esconde. */
 export type Module = 'food' | 'workouts' | 'weight' | 'groups' | 'fasting'
 
-export const MODULES: { key: Module; emoji: string; label: string; hint: string }[] = [
-  { key: 'food', emoji: '🍽️', label: 'Alimentação', hint: 'Refeições, calorias, macros e água' },
-  { key: 'workouts', emoji: '💪', label: 'Treinos', hint: 'Fichas, cardio e meta da semana' },
-  { key: 'weight', emoji: '⚖️', label: 'Peso', hint: 'Pesagens, meta e seu rumo' },
-  { key: 'groups', emoji: '🏆', label: 'Grupos', hint: 'Desafios com amigos · usa Treinos' },
-  { key: 'fasting', emoji: '⏱️', label: 'Jejum', hint: 'Jejum intermitente · usa Alimentação' },
+export const MODULES: { key: Module; emoji: string; label: string }[] = [
+  { key: 'food', emoji: '🍽️', label: 'Alimentação' },
+  { key: 'workouts', emoji: '💪', label: 'Treinos' },
+  { key: 'weight', emoji: '⚖️', label: 'Peso' },
+  { key: 'groups', emoji: '🏆', label: 'Grupos' },
+  { key: 'fasting', emoji: '⏱️', label: 'Jejum' },
 ]
 
 /** Só funciona com outro módulo (o servidor aplica a mesma regra) */

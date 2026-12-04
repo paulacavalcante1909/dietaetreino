@@ -131,7 +131,7 @@ export function WorkoutPage() {
         {onlyThis ? (
           <div className="min-w-0 flex-1">
             <h1 className="text-xl font-bold">Ajustar exercícios</h1>
-            <p className="text-xs text-muted">Somente para este registro · a ficha não muda</p>
+            <p className="text-xs text-muted">Só neste registro</p>
           </div>
         ) : editing ? (
           <input aria-label="Nome do treino" value={name} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-xl font-bold outline-none focus:border-orchid" />
@@ -176,7 +176,6 @@ export function WorkoutPage() {
               <button onClick={() => setViewing(it)} className="flex w-full items-center gap-3 rounded-[var(--radius-card)] bg-surface p-3 text-left shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)] active:scale-[0.99]">
                 <ExerciseImage image={it.exercise.image} name={it.exercise.name} size={72} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs text-muted">{idx + 1}º exercício</p>
                   <p className="font-semibold leading-snug">{it.exercise.name}</p>
                   <p className="mt-1 inline-block rounded-full bg-orchid/15 px-2.5 py-0.5 text-sm font-bold text-link">
                     {prescription(it)}
@@ -293,7 +292,7 @@ function LoadHistory({ name }: { name: string }) {
 
   if (!history) return <div className="h-40 animate-pulse rounded-2xl bg-soft" />
   if (history.length === 0)
-    return <p className="rounded-2xl bg-soft p-3 text-center text-sm text-muted">Anote a carga das séries durante o treino para ver sua evolução aqui.</p>
+    return <p className="rounded-2xl bg-soft p-3 text-center text-sm text-muted">Sem cargas anotadas ainda.</p>
 
   const best = Math.max(...history.map((h) => h.kg))
   return (
@@ -307,7 +306,7 @@ function LoadHistory({ name }: { name: string }) {
       {history.length > 1 ? (
         <WeightChart data={history.map((h, i) => ({ id: i, date: h.date, kg: h.kg }))} label="carga" />
       ) : (
-        <p className="text-center text-sm text-muted">1 treino registrado ({history[0].kg.toLocaleString('pt-BR')} kg). O gráfico aparece a partir do 2º.</p>
+        <p className="text-center text-sm text-muted">{history[0].kg.toLocaleString('pt-BR')} kg no último treino</p>
       )}
     </div>
   )

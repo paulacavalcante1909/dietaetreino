@@ -40,8 +40,8 @@ function repeatedPlate(items: PlateItem[]) {
 
 /**
  * Registrar refeição:
- * escolhe a refeição → vê o que já comeu nela → toca nos alimentos (ficha → "Usar no prato")
- * → confere o prato na barra de baixo (expande para cima) → Registrar (finaliza e volta).
+ * escolhe a refeição → vê o que já comeu nela → toca nos alimentos e registra na própria ficha (3 toques).
+ * "Outro" guarda no prato (barra de baixo) para registrar vários de uma vez.
  */
 export function AddFoodPage() {
   const navigate = useNavigate()
@@ -107,15 +107,17 @@ export function AddFoodPage() {
   /* ── Prato ── */
   const plateKcalTotal = plate.reduce((a, i) => a + plateKcal(i), 0)
 
+  // O prato com este item (no lugar do que está sendo trocado)
+  const withItem = (item: PlateItem) => {
+    const next = plate.filter((x) => x.key !== (replacing ?? item.key) && x.key !== item.key)
+    const at = plate.findIndex((x) => x.key === (replacing ?? item.key))
+    next.splice(at === -1 ? next.length : at, 0, item)
+    return next
+  }
+
   const putOnPlate = (item: PlateItem) => {
     navigator.vibrate?.(15)
-    setPlate((list) => {
-      const without = list.filter((x) => x.key !== (replacing ?? item.key) && x.key !== item.key)
-      const at = list.findIndex((x) => x.key === (replacing ?? item.key))
-      const next = [...without]
-      next.splice(at === -1 ? next.length : at, 0, item)
-      return next
-    })
+    setPlate(withItem(item))
     if (replacing) setPlateOpen(true) // veio do prato: volta para ele
     else {
       setJustAdded(plateName(item))
@@ -130,21 +132,32 @@ export function AddFoodPage() {
     setTarget(null)
   }
 
-  // Prato lido pela foto: junta tudo (o mesmo alimento soma) e abre o resumo para registrar
-  const usePhoto = (items: PlateItem[]) => {
-    setPlate((list) => {
-      const next = [...list]
-      for (const item of items) {
-        const at = next.findIndex((x) => x.key === item.key)
-        const old = next[at]
-        if (old?.kind === 'food' && item.kind === 'food') {
-          const portion = old.food.portions.find((p) => p.id === old.portion_id)
-          next[at] = foodPlateItem(item.food, item.quantity + old.quantity * (portion?.qty ?? 1), null)
-        } else next.push(item)
-      }
-      return next
-    })
-    setPlateOpen(true)
+  // Registrar direto da ficha: o que já estava no prato vai junto
+  const registerFood = async (food: FoodDetail, quantity: number, portionId: number | null) => {
+    const all = withItem(foodPlateItem(food, quantity, portionId))
+    setTarget(null)
+    setPlate(all) // se algo falhar, o item continua no prato
+    await registerPlate(all)
+  }
+  const registerRecipe = async (servings: number, items: RecipeAdjustment[] | null) => {
+    const all = withItem({ key: `r-${recipe!.id}`, kind: 'recipe', recipe: recipe!, servings, items })
+    setRecipe(null)
+    setPlate(all)
+    await registerPlate(all)
+  }
+
+  // Prato lido pela foto: junta com o que já estava (o mesmo alimento soma)
+  const withPhoto = (items: PlateItem[]) => {
+    const next = [...plate]
+    for (const item of items) {
+      const at = next.findIndex((x) => x.key === item.key)
+      const old = next[at]
+      if (old?.kind === 'food' && item.kind === 'food') {
+        const portion = old.food.portions.find((p) => p.id === old.portion_id)
+        next[at] = foodPlateItem(item.food, item.quantity + old.quantity * (portion?.qty ?? 1), null)
+      } else next.push(item)
+    }
+    return next
   }
 
   const useRecipe = async (servings: number, items: RecipeAdjustment[] | null) => {
@@ -181,12 +194,9 @@ export function AddFoodPage() {
     toast({ text: gone.length === 1 ? `${plateName(gone[0])} saiu do prato` : 'Prato limpo', action: { label: 'Desfazer', run: () => setPlate(before) } })
   }
 
-  const plateFoods = plate.length // tudo do prato entra na refeição completa
-
   const askPlateName = () =>
     askText({
-      title: 'Salvar como refeição completa',
-      text: 'Na próxima vez, registre tudo com um toque.',
+      title: 'Nome desta refeição',
       input: { label: 'Nome', value: `${mealName} de sempre`, maxLength: 120 },
       confirmLabel: 'Salvar',
     })
@@ -216,15 +226,14 @@ export function AddFoodPage() {
     if (!name) return
     try {
       await api('/recipes', { method: 'POST', body: await recipeBody(name, items) })
-      toast({ text: `“${name}” salva em Refeições completas ✓` })
+      toast({ text: `“${name}” salva ✓` })
     } catch (e) {
       toast({ text: (e as ApiError).message })
     }
   }
 
   // Registrar: grava tudo, volta para a tela inicial e oferece desfazer
-  const registerPlate = async () => {
-    const items = plate
+  const registerPlate = async (items: PlateItem[] = plate) => {
     // Em jejum e antes da meta: aviso leve (não bloqueia)
     if (date === isoDate() && has('fasting')) {
       const f = await api<FastingData>('/fasting').catch(() => null)
@@ -238,7 +247,7 @@ export function AddFoodPage() {
         if (!ok) return
       }
     }
-    const willSave = saveAsRecipe && plateFoods > 0
+    const willSave = saveAsRecipe && items.length > 0
     // Nome antes de gravar: se cancelar, nada é registrado e o prato continua aqui
     const recipeName = willSave ? await askPlateName() : null
     if (willSave && !recipeName) return
@@ -262,7 +271,7 @@ export function AddFoodPage() {
       const canSave = !willSave && items.filter((i) => i.kind === 'food').length >= 2 && repeatedPlate(items)
       const registered = `${entries.length === 1 ? '1 item registrado' : `${entries.length} itens registrados`} no ${mealName.toLowerCase()}`
       toast({
-        text: recipeName ? (saved ? `${registered} e “${recipeName}” salva em Refeições completas ✓` : `${registered} ✓ (não deu para salvar a refeição completa)`) : `${registered} ✓`,
+        text: recipeName ? (saved ? `${registered} e “${recipeName}” salva ✓` : `${registered} ✓ (não deu para salvar para repetir)`) : `${registered} ✓`,
         actions: [
           {
             label: 'Desfazer',
@@ -348,7 +357,11 @@ export function AddFoodPage() {
       )}
 
       {/* A IA monta o prato pela foto */}
-      {mealId > 0 && <PlatePhoto autoOpen={params.get('foto') === '1'} onUse={usePhoto} />}
+      {mealId > 0 && <PlatePhoto autoOpen={params.get('foto') === '1'} onUse={(items) => setPlate(withPhoto(items))} onRegister={(items) => {
+        const all = withPhoto(items)
+        setPlate(all)
+        registerPlate(all)
+      }} />}
 
       {mealId === 0 && <div className="h-40 animate-pulse rounded-[var(--radius-card)] bg-soft" />}
       {mealId > 0 && <FoodSearch
@@ -372,7 +385,8 @@ export function AddFoodPage() {
 
       <FoodSheet
         target={target}
-        confirmLabel={replacing ? 'Atualizar no prato' : 'Usar no prato'}
+        confirmLabel="Pronto"
+        onRegister={replacing ? undefined : registerFood}
         initial={replacingItem?.kind === 'food' ? { quantity: replacingItem.quantity, portionId: replacingItem.portion_id } : null}
         onClose={closeDetail}
         onConfirm={useFood}
@@ -381,7 +395,8 @@ export function AddFoodPage() {
       />
       <RecipeSheet
         recipe={recipe}
-        confirmLabel={replacing ? 'Atualizar no prato' : 'Usar no prato'}
+        confirmLabel="Pronto"
+        onRegister={replacing ? undefined : registerRecipe}
         initialServings={replacingItem?.kind === 'recipe' ? replacingItem.servings : null}
         onClose={closeDetail}
         onConfirm={useRecipe}
@@ -404,7 +419,7 @@ export function AddFoodPage() {
           setPlateOpen(false)
           setSearchFocus((k) => k + 1)
         }}
-        onRegister={registerPlate}
+        onRegister={() => registerPlate()}
         registering={registering}
       />
 
@@ -430,7 +445,7 @@ export function AddFoodPage() {
                   <span className={`block truncate text-xs ${justAdded ? 'font-semibold text-fiber' : 'text-muted'}`} role="status">{justAdded ? `+ ${justAdded}` : 'Ver o prato'}</span>
                 </span>
               </button>
-              <button onClick={registerPlate} disabled={registering} className="h-11 shrink-0 rounded-xl bg-primary px-5 font-semibold text-white active:scale-95 disabled:opacity-60">
+              <button onClick={() => registerPlate()} disabled={registering} className="h-11 shrink-0 rounded-xl bg-primary px-5 font-semibold text-white active:scale-95 disabled:opacity-60">
                 {registering ? 'Registrando…' : 'Registrar'}
               </button>
             </div>

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Camera, Check, RefreshCw, Sparkles } from 'lucide-react'
+import { Camera, Check, RefreshCw, Sparkles, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useAiStatus } from '../lib/ai'
 import { api, ApiError, apiUpload } from '../lib/api'
@@ -34,7 +34,7 @@ const step = (g: number) => (g < 50 ? 5 : g < 200 ? 10 : 20)
  * "Fotografar o prato": a IA reconhece os alimentos e estima as quantidades; a pessoa confere, ajusta
  * e manda para o prato. Nada é registrado sem passar por aqui, e a foto não fica guardada.
  */
-export function PlatePhoto({ autoOpen = false, onUse }: { autoOpen?: boolean; onUse: (items: PlateItem[]) => void }) {
+export function PlatePhoto({ autoOpen = false, onUse, onRegister }: { autoOpen?: boolean; onUse: (items: PlateItem[]) => void; onRegister: (items: PlateItem[]) => void }) {
   const ai = useAiStatus()
   const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
@@ -105,12 +105,12 @@ export function PlatePhoto({ autoOpen = false, onUse }: { autoOpen?: boolean; on
   const chosen = rows?.filter((r) => r.on && r.grams > 0) ?? []
   const total = chosen.reduce((a, r) => a + kcalOf(r), 0)
 
-  const use = async () => {
+  const use = async (run: (items: PlateItem[]) => void) => {
     setSaving(true)
     try {
       // O que não existe na tabela vira um alimento da pessoa (com os valores estimados) para poder registrar
       const items = await Promise.all(chosen.map(async (r) => foodPlateItem(r.food ?? (await api<{ food: FoodDetail }>('/foods', { method: 'POST', body: r.estimate })).food, r.grams, null)))
-      onUse(items)
+      run(items)
       close()
     } catch (e) {
       toast({ text: (e as ApiError).message })
@@ -124,10 +124,7 @@ export function PlatePhoto({ autoOpen = false, onUse }: { autoOpen?: boolean; on
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
       <button type="button" onClick={() => input.current?.click()} className="mb-4 flex w-full items-center gap-3 rounded-[var(--radius-card)] bg-primary/10 p-3.5 text-left ring-1 ring-primary/25 active:scale-[0.99]">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-white"><Camera className="size-6" /></span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 font-bold">Fotografar o prato <Sparkles className="size-4 text-link" /></span>
-          <span className="block text-xs text-muted">A IA reconhece a comida e conta as calorias</span>
-        </span>
+        <span className="flex items-center gap-1.5 font-bold">Fotografar o prato <Sparkles className="size-4 text-link" /></span>
       </button>
 
       <Sheet open={!!photo} onClose={close} title={rows ? 'Confira seu prato' : reading ? 'Lendo seu prato…' : 'Fotografar o prato'}>
@@ -147,8 +144,6 @@ export function PlatePhoto({ autoOpen = false, onUse }: { autoOpen?: boolean; on
             </div>
           )}
 
-          {reading && <p className="text-center text-sm text-muted" role="status">Reconhecendo os alimentos e as quantidades. Leva uns 10 segundos.</p>}
-
           {error && (
             <div className="space-y-3">
               <p className="rounded-2xl bg-soft p-4 text-sm" role="alert">{error}</p>
@@ -161,10 +156,7 @@ export function PlatePhoto({ autoOpen = false, onUse }: { autoOpen?: boolean; on
 
           {rows && (
             <>
-              <div className="flex items-end justify-between gap-3">
-                <p className="text-sm text-muted">As quantidades são estimadas pela foto. Ajuste o que precisar.</p>
-                <p className="shrink-0 text-right"><span className="block text-2xl leading-none font-extrabold">~{fmtKcal(total)}</span><span className="text-xs text-muted">kcal</span></p>
-              </div>
+              <p className="text-3xl font-extrabold">~{fmtKcal(total)} <span className="text-base font-semibold text-muted">kcal</span></p>
 
               <ul className="space-y-2">
                 {rows.map((r, i) => (
@@ -175,10 +167,8 @@ export function PlatePhoto({ autoOpen = false, onUse }: { autoOpen?: boolean; on
                       </button>
                       <div className="min-w-0 flex-1">
                         <p className="leading-snug font-semibold">{r.name}</p>
-                        <p className="text-xs text-muted">
-                          {r.measure && r.grams === r.read ? `${r.measure} · ` : ''}{r.food?.source === 'taco' ? 'tabela TACO' : 'valores estimados'}
-                        </p>
-                        {!r.sure && r.grams === r.read && <p className="text-xs font-semibold text-coral">Não tenho certeza: confira</p>}
+                        {r.measure && r.grams === r.read && <p className="text-xs text-muted">{r.measure}</p>}
+                        {!r.sure && r.grams === r.read && <p className="text-xs font-semibold text-coral">Confira este</p>}
                       </div>
                       <p className="shrink-0 text-sm font-bold text-link">{fmtKcal(kcalOf(r))} kcal</p>
                     </div>
@@ -203,19 +193,20 @@ export function PlatePhoto({ autoOpen = false, onUse }: { autoOpen?: boolean; on
                 ))}
               </ul>
 
-              <Button onClick={use} loading={saving} disabled={chosen.length === 0}>
-                <Check className="size-5" strokeWidth={3} /> Usar no prato · {fmtKcal(total)} kcal
-              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="ghost" onClick={() => use(onUse)} disabled={saving || chosen.length === 0}><Plus className="size-5" /> Outro</Button>
+                <Button onClick={() => use(onRegister)} loading={saving} disabled={chosen.length === 0}>Registrar</Button>
+              </div>
 
               {/* Corrigir com palavras: lê a mesma foto de novo */}
               <form onSubmit={(e) => { e.preventDefault(); if (photo && note.trim()) read(photo, note) }} className="flex gap-2">
-                <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} aria-label="O que a foto não mostra" placeholder="Errou? Ex.: é frango, com 1 colher de azeite" className="h-11 min-w-0 flex-1 rounded-2xl border border-line bg-surface px-4 text-sm outline-none focus:border-orchid" />
+                <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} aria-label="O que a foto não mostra" placeholder="Corrigir: é frango, não peixe" className="h-11 min-w-0 flex-1 rounded-2xl border border-line bg-surface px-4 text-sm outline-none focus:border-orchid" />
                 <button type="submit" disabled={!note.trim()} className="h-11 shrink-0 rounded-2xl bg-soft px-4 text-sm font-bold text-link disabled:opacity-50">Ler de novo</button>
               </form>
             </>
           )}
 
-          <p className="text-center text-xs text-muted">A foto vai para a IA (Claude, da Anthropic) só para ser lida e não fica guardada no app.</p>
+          <p className="text-center text-xs text-muted">Lida por IA. A foto não fica guardada.</p>
         </div>
       </Sheet>
     </>

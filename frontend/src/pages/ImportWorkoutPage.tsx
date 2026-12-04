@@ -151,8 +151,6 @@ export function ImportWorkoutPage() {
 
       {!sheets && (
         <div className="space-y-5">
-          <p className="text-sm text-muted">Recebeu um treino da academia ou do personal? Envie a foto ou cole o texto: a IA monta sua ficha para você conferir.</p>
-
           <input ref={input} type="file" accept="image/*,application/pdf" multiple className="hidden" onChange={(e) => addFiles([...(e.target.files ?? [])])} />
           {pages.length > 0 && (
             <div className="grid grid-cols-4 gap-2">
@@ -172,13 +170,12 @@ export function ImportWorkoutPage() {
               <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-white"><Camera className="size-6" /></span>
               <span>
                 <span className="block font-bold">{pages.length ? 'Adicionar outra página' : 'Foto ou PDF da ficha'}</span>
-                <span className="block text-xs text-muted">Câmera, galeria ou arquivo · até {MAX_FILES}</span>
               </span>
             </button>
           )}
 
           <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold">{pages.length ? 'Quer completar com texto? (opcional)' : 'Ou cole o texto'}</span>
+            <span className="mb-1.5 block text-sm font-semibold">{pages.length ? 'Observação (opcional)' : 'Ou cole o texto'}</span>
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -194,7 +191,7 @@ export function ImportWorkoutPage() {
             <Sparkles className="size-5" /> Ler treino
           </Button>
           <p className="text-center text-xs text-muted" role="status">
-            {reading ? 'Lendo os exercícios, séries e repetições. Leva de 10 a 20 segundos.' : 'O conteúdo vai para a IA (Claude, da Anthropic) só para ser lido e não fica guardado.'}
+            {reading ? 'Leva uns 15 segundos' : 'Lido por IA. Nada fica guardado.'}
           </p>
         </div>
       )}
@@ -203,7 +200,7 @@ export function ImportWorkoutPage() {
         <>
           <p className="mb-4 rounded-2xl bg-soft px-4 py-3 text-sm">
             <strong>{sheets.length} {sheets.length === 1 ? 'treino' : 'treinos'}, {total} exercícios.</strong>{' '}
-            {doubts > 0 ? <span className="text-muted">Confira {doubts === 1 ? 'o item marcado' : `os ${doubts} marcados`} em vermelho e toque no que quiser mudar.</span> : <span className="text-muted">Toque no que quiser mudar.</span>}
+            {doubts > 0 ? <span className="text-muted">Confira {doubts === 1 ? 'o marcado' : `os ${doubts} marcados`} em vermelho.</span> : null}
           </p>
           <div className="space-y-6">
             {sheets.map((s, w) => (

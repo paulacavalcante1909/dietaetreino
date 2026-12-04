@@ -1,5 +1,5 @@
 import { ask } from '../components/Dialog'
-import { Check, CloudUpload, Dumbbell, Flame, Pause, Pencil, Play, Plus, Timer, X } from 'lucide-react'
+import { Check, CloudUpload, Dumbbell, Flame, Pause, Pencil, Play, Plus, Timer, X, GripVertical } from 'lucide-react'
 import { HoldToDragItem } from '../components/HoldToDrag'
 import { enqueue, flush, isOffline, newRef } from '../lib/outbox'
 import { ExerciseRow, exerciseLine } from '../components/SessionSummary'
@@ -116,13 +116,11 @@ function RunItemsEditor({ items, setItems, openPicker = false, onPickerClosedEmp
 
   return (
     <>
-      {items.length === 0 && (
-        <p className="py-6 text-center text-sm text-muted">Nenhum exercício ainda.</p>
-      )}
       <Reorder.Group axis="y" values={items} onReorder={setItems} className="space-y-2">
         {items.map((it, idx) => (
           <HoldToDragItem key={it.key} value={it}>
             <div className={`flex items-center gap-3 rounded-2xl p-2 pr-1 shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)] ${it.done ? 'bg-soft/70' : 'bg-surface'}`}>
+              <GripVertical className="-mr-2 size-5 shrink-0 text-muted/60" aria-hidden />
               <ExerciseImage image={it.exercise.image} name={it.exercise.name} size={48} animate={false} />
               <button onClick={() => setEditing({ item: it, index: idx })} className="min-w-0 flex-1 text-left">
                 <p className={`truncate text-sm font-medium ${it.done ? 'text-muted' : ''}`}>{it.exercise.name}</p>
@@ -138,7 +136,6 @@ function RunItemsEditor({ items, setItems, openPicker = false, onPickerClosedEmp
           </HoldToDragItem>
         ))}
       </Reorder.Group>
-      {items.length > 1 && <p className="mt-2 text-center text-xs text-muted">Segure um exercício e arraste para mudar a ordem.</p>}
 
       <button onClick={() => setPicking(true)} className="mt-3 w-full rounded-2xl border-2 border-dashed border-line py-4 text-sm font-semibold text-link">
         + {items.length ? 'Incluir exercício' : 'Escolher exercício'}
@@ -210,20 +207,12 @@ function PrepView({ run, setRun }: { run: RunState; setRun: SetRun }) {
 
   return (
     <div className="safe-top mx-auto max-w-lg px-5 pt-4 pb-32">
-      <header className="mb-2 flex items-center gap-3">
+      <header className="mb-4 flex items-center gap-3">
         <BackButton onClick={cancel} label="Cancelar" />
         <div className="min-w-0">
-          <p className="text-xs font-medium text-muted uppercase">{loose ? 'Treinar agora' : 'Iniciar treino'}</p>
-          <h1 className="truncate text-xl font-bold">{loose ? 'Montar treino agora' : run.workoutName}</h1>
+          <h1 className="truncate text-xl font-bold">{loose ? 'Treino livre' : run.workoutName}</h1>
         </div>
       </header>
-      <p className="mb-4 rounded-2xl bg-lavender/10 px-4 py-3 text-sm text-violet">
-        {loose ? (
-          'Escolha o que vai fazer hoje: um ou vários exercícios.'
-        ) : (
-          <>Ajuste o que quiser para hoje: séries, repetições, ordem, tirar ou incluir exercícios. <strong>Sua ficha não muda.</strong></>
-        )}
-      </p>
 
       <RunItemsEditor items={run.items} setItems={setItems} openPicker={loose && run.items.length === 0} onPickerClosedEmpty={loose ? cancel : undefined} />
 
@@ -539,7 +528,6 @@ function TimedRunner(props: {
             <span className="text-sm text-muted">{running ? 'restantes' : paused ? 'pausado' : `meta: ${minutesOf(item.reps)} min`}</span>
           </Ring>
           {item.notes && <p className="rounded-2xl bg-soft px-3 py-2 text-sm">{item.notes}</p>}
-          {props.otherRunning && <p className="text-sm text-muted">Há outro cronômetro em andamento; ao iniciar este, ele é substituído.</p>}
           {hasDistance(item.exercise) && (
             <label className="flex items-center gap-3 rounded-2xl bg-soft/70 px-4 py-2.5">
               <span className="text-sm font-medium">Distância</span>
@@ -572,7 +560,6 @@ function TimedRunner(props: {
           <button onClick={props.onFinish} className="w-full py-2 text-sm font-medium text-muted underline-offset-2 hover:underline">
             {running || paused ? 'Concluir agora' : 'Marcar como feito'}
           </button>
-          {running && <p className="text-center text-xs text-muted">Pode voltar para a lista: o cronômetro continua e avisa no fim.</p>}
         </div>
       </div>
     </motion.div>
@@ -688,9 +675,7 @@ function ExerciseRunner(props: {
                   </div>
                   <button onClick={() => bump(2.5)} aria-label="Mais 2,5 kg" className="flex size-12 items-center justify-center rounded-xl bg-surface font-bold text-link active:scale-90">+2,5</button>
                 </div>
-                <p className="mt-1 text-center text-xs text-muted">
-                  {item.lastLoads?.length ? `Última vez: ${item.lastLoads.map((v) => v.toLocaleString('pt-BR')).join(' · ')} kg` : 'Opcional: anote a carga para ver sua evolução'}
-                </p>
+                {!!item.lastLoads?.length && <p className="mt-1 text-center text-xs text-muted">Última vez: {item.lastLoads.map((v) => v.toLocaleString('pt-BR')).join(' · ')} kg</p>}
               </div>
 
               <div className="mt-auto w-full space-y-3">
@@ -709,7 +694,7 @@ function ExerciseRunner(props: {
                   </Button>
                 )}
                 <button onClick={props.onFinishExercise} className="w-full py-2 text-sm font-medium text-muted underline-offset-2 hover:underline">
-                  Encerrar este exercício
+                  Encerrar exercício
                 </button>
               </div>
             </motion.div>
@@ -730,7 +715,6 @@ function FinishedView({ run, setRun }: { run: RunState; setRun: SetRun }) {
   // Depois de salvo, usa a duração do servidor (soma o cardio feito fora do cronômetro)
   const seconds = run.durationSeconds ?? Math.round(((run.finishedAt ?? Date.now()) - (run.startedAt ?? Date.now())) / 1000)
   const done = run.items.filter((i) => i.done && i.setsDone > 0)
-  const totalSets = run.items.filter((i) => !isTimed(i)).reduce((a, i) => a + i.setsDone, 0)
 
   // Salva o treino no servidor (uma vez); fica registrado mesmo sem check-in
   const offline = !run.sessionId && !!run.sessionRef
@@ -867,10 +851,6 @@ function FinishedView({ run, setRun }: { run: RunState; setRun: SetRun }) {
         <SummaryStat icon={<Dumbbell className="size-5 text-link" />} value={`${done.length}/${run.items.length}`} label="exercícios" />
         <SummaryStat icon={<Flame className="size-5 text-coral" />} value={run.kcalBurned != null ? `~${run.kcalBurned}` : offline ? '⏳' : '…'} label="kcal gastas" />
       </div>
-      <p className="mt-2 text-center text-xs text-muted">
-        {totalSets > 0 && `${totalSets} ${totalSets === 1 ? 'série' : 'séries'} · `}Gasto estimado (média por MET × peso × tempo).
-        {run.weightEstimated && ' Registre seu peso em Progresso para uma estimativa melhor.'}
-      </p>
 
       <ul className="mt-5 space-y-1.5">
         {run.items.map((i) => (
@@ -886,7 +866,7 @@ function FinishedView({ run, setRun }: { run: RunState; setRun: SetRun }) {
 
       {offline && (
         <p className="mt-4 flex items-center gap-2 rounded-2xl bg-soft p-3 text-sm">
-          <CloudUpload className="size-4 shrink-0 text-link" /> Sem internet: treino guardado no celular. Ele é enviado sozinho quando a conexão voltar.
+          <CloudUpload className="size-4 shrink-0 text-link" /> Sem internet: guardado no celular.
         </p>
       )}
       {error && (
@@ -908,7 +888,7 @@ function FinishedView({ run, setRun }: { run: RunState; setRun: SetRun }) {
         <WorkoutPhotoField photo={photo} onChange={setPhoto} autoOpen />
         <GroupPostChips state={groupPost} />
         <Button onClick={conclude} disabled={(!run.sessionId && !run.sessionRef) || !photo} loading={saving || finishing}>
-          <Check className="size-5" strokeWidth={3} /> {!photo ? 'Adicione a foto para concluir' : posting ? `Concluir e postar (${groupPost.count})` : 'Concluir'}
+          <Check className="size-5" strokeWidth={3} /> {!photo ? 'Falta a foto' : posting ? `Concluir e postar (${groupPost.count})` : 'Concluir'}
         </Button>
       </div>
     </div>

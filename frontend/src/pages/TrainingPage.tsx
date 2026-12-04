@@ -162,7 +162,6 @@ export function TrainingPage() {
         <Stat icon={<Flame className="size-5 text-coral" />} value={st.kcal > 0 ? `~${st.kcal}` : '—'} label="kcal gastas" />
         <Stat icon={<Dumbbell className="size-5 text-link" />} value={`${st.done}/${session.exercises.length}`} label="exercícios" />
       </div>
-      {session.weight_estimated && <p className="mt-2 text-center text-xs text-muted">Registre seu peso em Progresso para uma estimativa de calorias melhor.</p>}
 
       {/* Exercícios */}
       <ul className="mt-4 space-y-1.5">

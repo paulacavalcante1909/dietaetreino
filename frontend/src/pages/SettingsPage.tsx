@@ -11,7 +11,7 @@ import type { User } from '../lib/types'
 import { useToast } from '../components/Toast'
 import { OBJECTIVE_OPTIONS, ObjectiveSheet } from '../components/ObjectiveSheet'
 import { ModulesSheet } from '../components/ModulesSheet'
-import { MODULES, useModules } from '../lib/modules'
+import { useModules } from '../lib/modules'
 import { WeeklyGoalSheet } from '../components/WeeklyGoalSheet'
 import { APP_VERSION, checkForUpdate, hardRefresh } from '../lib/pwa'
 import { THEMES, useTheme } from '../lib/theme'
@@ -26,9 +26,9 @@ function Group({ title, children }: { title?: string; children: ReactNode }) {
   )
 }
 
-type RowProps = { icon: LucideIcon; title: string; hint?: string; danger?: boolean }
+type RowProps = { icon: LucideIcon; title: string; hint?: string; value?: string; danger?: boolean }
 
-function RowBody({ icon: Icon, title, hint, danger, trailing }: RowProps & { trailing?: ReactNode }) {
+function RowBody({ icon: Icon, title, hint, value, danger, trailing }: RowProps & { trailing?: ReactNode }) {
   return (
     <>
       <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${danger ? 'bg-coral/15 text-danger' : 'bg-soft text-link'}`}>
@@ -38,6 +38,7 @@ function RowBody({ icon: Icon, title, hint, danger, trailing }: RowProps & { tra
         <span className={`block font-semibold ${danger ? 'text-danger' : ''}`}>{title}</span>
         {hint && <span className="block truncate text-xs text-muted">{hint}</span>}
       </span>
+      {value && <span className="shrink-0 text-sm text-muted">{value}</span>}
       {trailing ?? <ChevronRight className="size-5 shrink-0 text-muted" />}
     </>
   )
@@ -117,7 +118,7 @@ export function SettingsPage() {
   const [goalOpen, setGoalOpen] = useState(false)
   const [objectiveOpen, setObjectiveOpen] = useState(false)
   const [modulesOpen, setModulesOpen] = useState(false)
-  const { has, list, onlyWeight } = useModules()
+  const { has, onlyWeight } = useModules()
   const food = has('food')
 
   const [profile, setProfile] = useState({
@@ -155,45 +156,23 @@ export function SettingsPage() {
         <AvatarEditor />
       </Card>
 
-      <Group title="Seu app">
-        <ButtonRow onClick={() => setModulesOpen(true)} icon={LayoutGrid} title="O que você usa no app" hint={list.length === MODULES.length ? 'Tudo ligado' : MODULES.filter((m) => list.includes(m.key)).map((m) => m.label).join(', ')} />
-      </Group>
-      <ModulesSheet open={modulesOpen} onClose={() => setModulesOpen(false)} />
-
-      <Group title="Metas">
-        {(food || has('weight')) && <ButtonRow
-          onClick={() => setObjectiveOpen(true)}
-          icon={Scale}
-          title="Objetivo"
-          hint={OBJECTIVE_OPTIONS.find((o) => o.key === user?.objective)?.label ?? 'Escolha: perder, manter ou ganhar peso'}
-        />}
-        {food && <LinkRow to="/metas" icon={Target} title="Metas diárias" hint="Calorias, macros, água e como o dia conta" />}
-        {has('workouts') && <ButtonRow
-          onClick={() => setGoalOpen(true)}
-          icon={Dumbbell}
-          title="Treinos por semana"
-          hint={`${user?.weekly_workout_goal ?? 3} ${(user?.weekly_workout_goal ?? 3) === 1 ? 'treino' : 'treinos'} por semana`}
-        />}
+      <Group title="Você">
+        {(food || has('weight')) && <ButtonRow onClick={() => setObjectiveOpen(true)} icon={Scale} title="Objetivo" value={OBJECTIVE_OPTIONS.find((o) => o.key === user?.objective)?.label ?? 'Escolher'} />}
+        {food && <LinkRow to="/metas" icon={Target} title="Metas diárias" />}
+        {has('workouts') && <ButtonRow onClick={() => setGoalOpen(true)} icon={Dumbbell} title="Treinos por semana" value={String(user?.weekly_workout_goal ?? 3)} />}
+        {!onlyWeight && <LinkRow to="/progresso" icon={ChartLine} title="Progresso" />}
       </Group>
       <WeeklyGoalSheet open={goalOpen} onClose={() => setGoalOpen(false)} value={user?.weekly_workout_goal ?? 3} />
       <ObjectiveSheet open={objectiveOpen} onClose={() => setObjectiveOpen(false)} />
 
-      {!onlyWeight && <Group title="Acompanhamento">
-        <LinkRow to="/progresso" icon={ChartLine} title="Progresso" hint={[food && 'Resumo', food && 'dieta', food && 'alimentos', has('workouts') && 'treinos', has('weight') && 'peso'].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())} />
-      </Group>}
-
-      {has('fasting') && <Group title="Jejum">
-        <LinkRow to="/jejum" icon={Hourglass} title="Jejum intermitente" hint="Começa e termina sozinho com seus registros" />
-      </Group>}
-
-      <Group title="Lembretes">
-        <LinkRow to="/lembretes" icon={Bell} title="Lembretes" hint="O que avisar e em que horário" />
+      <Group title="App">
+        <ButtonRow onClick={() => setModulesOpen(true)} icon={LayoutGrid} title="O que você usa" />
+        <LinkRow to="/lembretes" icon={Bell} title="Lembretes" />
+        {has('fasting') && <LinkRow to="/jejum" icon={Hourglass} title="Jejum" />}
+        {food && <LinkRow to="/refeicoes" icon={ListOrdered} title="Refeições do dia" />}
+        {food && <LinkRow to="/receitas" icon={BookOpen} title="Refeições completas" />}
       </Group>
-
-      {food && <Group title="Refeições">
-        <LinkRow to="/receitas" icon={BookOpen} title="Refeições completas" hint="Combinações para registrar com 1 toque" />
-        <LinkRow to="/refeicoes" icon={ListOrdered} title="Refeições do dia" hint="Renomear, reordenar, ocultar ou criar" />
-      </Group>}
+      <ModulesSheet open={modulesOpen} onClose={() => setModulesOpen(false)} />
 
       <section>
         <h2 className="mb-2 px-1 text-xs font-bold tracking-wider text-muted uppercase">Aparência</h2>
@@ -201,14 +180,13 @@ export function SettingsPage() {
       </section>
 
       <Group title="Conta">
-        <ExpandRow icon={UserRound} title="Meus dados" hint="Nome, e-mail, altura e nascimento" open={open === 'profile'} onToggle={() => toggle('profile')}>
+        <ExpandRow icon={UserRound} title="Meus dados" open={open === 'profile'} onToggle={() => toggle('profile')}>
         <form onSubmit={profileForm.submit} className="space-y-3">
           <Field label="Nome" name="name" required value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} error={profileForm.error?.field('name')} />
           <Field label="E-mail" name="email" type="email" required value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} error={profileForm.error?.field('email')} />
           <div className="space-y-3 rounded-2xl bg-soft p-3">
-            <p className="text-xs text-muted">Para estimar seu gasto calórico e o déficit (fórmula de Mifflin-St Jeor). Opcional.</p>
             <div>
-              <p className="mb-1.5 text-sm font-medium">Sexo (para a fórmula)</p>
+              <p className="mb-1.5 text-sm font-medium">Sexo</p>
               <div className="flex gap-2" role="radiogroup" aria-label="Sexo">
                 {([['f', 'Feminino'], ['m', 'Masculino']] as const).map(([k, l]) => (
                   <button
@@ -229,7 +207,6 @@ export function SettingsPage() {
               <Field label="Nascimento" name="birth_date" type="date" max={new Date().toISOString().slice(0, 10)} value={profile.birth_date} onChange={(e) => setProfile({ ...profile, birth_date: e.target.value })} error={profileForm.error?.field('birth_date')} />
               <Field label="Altura" name="height_cm" suffix="cm" inputMode="numeric" placeholder="ex.: 165" value={profile.height_cm} onChange={(e) => setProfile({ ...profile, height_cm: e.target.value.replace(/\D/g, '').slice(0, 3) })} error={profileForm.error?.field('height_cm')} />
             </div>
-            <p className="text-xs text-muted">O peso vem do seu último registro em Progresso → Peso.</p>
           </div>
           <Button type="submit" loading={profileForm.loading}>
             {profileForm.done ? 'Salvo ✓' : 'Salvar'}
@@ -250,10 +227,10 @@ export function SettingsPage() {
 
       <Group title="Sobre o app">
         <AppVersionRow />
-        <LinkRow to="/termos" icon={ShieldCheck} title="Termos e privacidade" hint="LGPD, seus dados e fontes" />
+        <LinkRow to="/termos" icon={ShieldCheck} title="Termos e privacidade" />
         <ExpandRow icon={Trash2} title="Excluir conta" danger open={open === 'delete'} onToggle={() => toggle('delete')}>
         <form onSubmit={delForm.submit} className="space-y-3">
-          <p className="text-sm text-muted">Isso apaga sua conta e todos os seus dados para sempre. Não dá para desfazer.</p>
+          <p className="text-sm text-muted">Apaga sua conta e todos os seus dados para sempre.</p>
           {delForm.error && !delForm.error.field('password') && <Alert>{delForm.error.message}</Alert>}
           <PasswordField label="Confirme sua senha" name="delete_password" required value={delPwd} onChange={(e) => setDelPwd(e.target.value)} error={delForm.error?.field('password')} />
           <Button type="submit" variant="danger" loading={delForm.loading}>
@@ -295,7 +272,7 @@ function AppVersionRow() {
         <RowBody
           icon={Info}
           title="Versão do app"
-          hint={`${APP_VERSION} · atualiza sozinho ao abrir`}
+          hint={APP_VERSION}
           trailing={
             <button onClick={check} disabled={!!busy} className="shrink-0 rounded-full bg-soft px-3.5 py-2 text-sm font-semibold text-link disabled:opacity-50">
               {busy === 'check' ? 'Buscando…' : 'Atualizar'}
@@ -303,7 +280,7 @@ function AppVersionRow() {
           }
         />
       </div>
-      <ButtonRow onClick={reset} icon={RefreshCw} title="Limpar cache e recarregar" hint="Se algo parecer travado ou desatualizado" />
+      <ButtonRow onClick={reset} icon={RefreshCw} title="Recarregar o app" />
     </>
   )
 }
@@ -313,7 +290,6 @@ function ThemePicker() {
   const { theme, setTheme } = useTheme()
   return (
     <Card className="!p-4">
-      <p className="mb-3 font-medium">Tema</p>
       <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tema do app">
         {THEMES.map((t) => {
           const active = t.id === theme.id
@@ -339,7 +315,6 @@ function ThemePicker() {
           )
         })}
       </div>
-      <p className="mt-2 text-xs text-muted">Muda as cores e o mascote do app.</p>
     </Card>
   )
 }

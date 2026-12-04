@@ -7,11 +7,11 @@ import type { User } from '../lib/types'
 import { Sheet } from './Sheet'
 import { useToast } from './Toast'
 
-export const OBJECTIVE_OPTIONS: { key: ObjectiveChoice; emoji: string; label: string; hint: string }[] = [
-  { key: 'lose', emoji: '📉', label: 'Perder peso', hint: 'comer um pouco menos do que gasto' },
-  { key: 'keep', emoji: '⚖️', label: 'Manter o peso', hint: 'comer perto do que gasto' },
-  { key: 'gain', emoji: '📈', label: 'Ganhar peso', hint: 'comer um pouco mais do que gasto' },
-  { key: 'none', emoji: '🗂️', label: 'Só quero me organizar', hint: 'sem objetivo de peso' },
+export const OBJECTIVE_OPTIONS: { key: ObjectiveChoice; emoji: string; label: string }[] = [
+  { key: 'lose', emoji: '📉', label: 'Perder peso' },
+  { key: 'keep', emoji: '⚖️', label: 'Manter o peso' },
+  { key: 'gain', emoji: '📈', label: 'Ganhar peso' },
+  { key: 'none', emoji: '🗂️', label: 'Só quero me organizar' },
 ]
 
 /** Lista de objetivos (primeiro acesso e Ajustes) */
@@ -25,7 +25,6 @@ export function ObjectiveOptions({ value, onPick }: { value: ObjectiveChoice | n
             <span className="text-2xl">{o.emoji}</span>
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{o.label}</span>
-              <span className="block text-xs text-muted">{o.hint}</span>
             </span>
             {on && <Check className="size-5 shrink-0 text-link" strokeWidth={3} />}
           </button>
@@ -59,7 +58,6 @@ export function ObjectiveSheet({ open, onClose }: { open: boolean; onClose: () =
   const [busy, setBusy] = useState(false)
   return (
     <Sheet open={open} onClose={onClose} title="Qual é o seu objetivo?">
-      <p className="-mt-1 mb-3 text-sm text-muted">Ele decide as cores e as dicas: verde quando você vai na direção do que quer.</p>
       <ObjectiveOptions
         value={user?.objective ?? null}
         onPick={async (o) => {

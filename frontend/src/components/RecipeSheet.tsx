@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useState } from 'react'
 import { QuantityPicker, type QtyValue } from './QuantityPicker'
@@ -19,6 +20,8 @@ interface Props {
   onClose: () => void
   /** items = ingredientes ajustados só para este registro (null = receita como está). */
   onConfirm: (servings: number, items: RecipeAdjustment[] | null) => Promise<void>
+  /** Registrar na hora (o \"Outro\" guarda no prato e continua escolhendo) */
+  onRegister?: (servings: number, items: RecipeAdjustment[] | null) => Promise<void>
   onEdit: (id: number) => void
   /** Texto do botão (padrão "Adicionar") */
   confirmLabel?: string
@@ -30,7 +33,7 @@ interface Props {
  * Adicionar refeição completa ao dia: escolhe porções e, se quiser, ajusta os ingredientes
  * só para este registro (a refeição completa original não muda).
  */
-export function RecipeSheet({ recipe, onClose, onConfirm, onEdit, confirmLabel = 'Adicionar', initialServings }: Props) {
+export function RecipeSheet({ recipe, onClose, onConfirm, onRegister, onEdit, confirmLabel = 'Adicionar', initialServings }: Props) {
   const [detail, setDetail] = useState<RecipeDetail | null>(null)
   const [items, setItems] = useState<RecipeItem[]>([])
   const [adjusting, setAdjusting] = useState(false)
@@ -76,14 +79,14 @@ export function RecipeSheet({ recipe, onClose, onConfirm, onEdit, confirmLabel =
     base_qty: p.amount || 1, base_unit: recipe.serving_unit ?? 'g', kcal: p.kcal, carbs: p.carbs, protein: p.protein, fat: p.fat, sodium: p.sodium, fiber: p.fiber,
   }
 
-  const confirm = async () => {
+  const confirm = async (run: typeof onConfirm) => {
     setSaving(true)
     setError(null)
     try {
       const adjusted = changed ? items.map((i) => ({ food_id: i.food_id, portion_id: i.portion_id, quantity: i.quantity })) : null
       // Em g/ml vira nº de porções (ex.: 450 ml de uma porção de 300 ml = 1,5)
       const servings = value.portionId === -1 ? num(value.quantity) : Math.round((num(value.quantity) / (p.amount || 1)) * 100) / 100
-      await onConfirm(servings, adjusted)
+      await run(servings, adjusted)
     } catch (e) {
       setError(e as ApiError)
     } finally {
@@ -100,7 +103,7 @@ export function RecipeSheet({ recipe, onClose, onConfirm, onEdit, confirmLabel =
     <>
       <Sheet open onClose={onClose} title={recipe.name}>
         <p className="-mt-1 mb-4 text-sm text-muted">
-          Refeição completa · {detail ? items.length : recipe.items_count} {(detail ? items.length : recipe.items_count) === 1 ? 'ingrediente' : 'ingredientes'}
+          {detail ? items.length : recipe.items_count} {(detail ? items.length : recipe.items_count) === 1 ? 'ingrediente' : 'ingredientes'}
           {changed && <span className="ml-1 font-semibold text-link">· ajustada</span>}
         </p>
         <div className="space-y-4">
@@ -117,7 +120,7 @@ export function RecipeSheet({ recipe, onClose, onConfirm, onEdit, confirmLabel =
             <button onClick={() => setAdjusting((a) => !a)} className="flex w-full items-center justify-between text-left" aria-expanded={adjusting} disabled={!detail}>
               <span>
                 <span className="block text-sm font-semibold">Ajustar ingredientes</span>
-                <span className="block text-xs text-muted">Muda só este registro, não a refeição completa salva</span>
+                {adjusting && <span className="block text-xs text-muted">Só neste registro</span>}
               </span>
               <motion.span animate={{ rotate: adjusting ? 90 : 0 }} className="text-xl text-link">›</motion.span>
             </button>
@@ -142,11 +145,14 @@ export function RecipeSheet({ recipe, onClose, onConfirm, onEdit, confirmLabel =
             </AnimatePresence>
           </div>
 
-          <Button onClick={confirm} loading={saving} disabled={!(num(value.quantity) > 0) || items.length === 0}>
-            {changed ? `${confirmLabel} (com ajustes)` : confirmLabel}
-          </Button>
+          <div className={onRegister ? 'grid grid-cols-2 gap-2' : ''}>
+            {onRegister && (
+              <Button variant="ghost" onClick={() => confirm(onConfirm)} disabled={saving || !(num(value.quantity) > 0) || (!!detail && items.length === 0)}><Plus className="size-5" /> Outro</Button>
+            )}
+            <Button onClick={() => confirm(onRegister ?? onConfirm)} loading={saving} disabled={saving || !(num(value.quantity) > 0) || (!!detail && items.length === 0)}>{onRegister ? 'Registrar' : confirmLabel}</Button>
+          </div>
           <button onClick={() => onEdit(recipe.id)} className="w-full py-2 text-sm font-medium text-link">
-            Editar a refeição completa salva
+            Editar esta refeição
           </button>
         </div>
       </Sheet>

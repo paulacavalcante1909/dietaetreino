@@ -129,7 +129,6 @@ export function SetsSheet({ item, isNew, withNotes = false, withDistance = false
                     ))}
                   </div>
                 </div>
-                <p className="text-center text-xs text-muted">Para prancha e exercícios parados. No treino, cada série vira um cronômetro.</p>
               </motion.div>
             )}
 
@@ -162,12 +161,10 @@ export function SetsSheet({ item, isNew, withNotes = false, withDistance = false
                     suffix="km"
                     inputMode="decimal"
                     placeholder="ex.: 5"
-                    hint="Com a distância, o gasto de corrida, caminhada e bike fica mais preciso."
                     value={km}
                     onChange={(e) => setKm(e.target.value.replace(/[^\d.,]/g, '').slice(0, 6))}
                   />
                 )}
-                {!withDistance && <p className="text-center text-xs text-muted">Esteira, bike, escada… No treino, vira um cronômetro.</p>}
               </motion.div>
             )}
           </AnimatePresence>

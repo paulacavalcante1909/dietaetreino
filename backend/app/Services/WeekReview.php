@@ -165,7 +165,7 @@ class WeekReview
             return null;
         }
 
-        return $this->make('💧', 'O peso subiu? Deve ser água', 'A balança marcou +'.$this->num($up, 1).' kg depois de um dia com bastante sal ('.$this->num($salty['sodium']).' mg de sódio). O corpo segura líquido e costuma voltar em 2 ou 3 dias.');
+        return $this->make('💧', 'O peso subiu? Deve ser água', 'Veio depois de um dia com bastante sal. Volta em 2 ou 3 dias.');
     }
 
     /** Fim de semana bem acima dos dias úteis */
@@ -179,13 +179,7 @@ class WeekReview
         if ($extra < 300) {
             return null;
         }
-        $text = 'Nas últimas 4 semanas, sábado e domingo tiveram ~'.$this->num(round($extra, -1)).' kcal a mais por dia que os dias úteis.';
-        $e = $this->energy->forDate($user, $today->toDateString());
-        $deficit = $e['available'] ? $e['get'] - $week->avg('kcal') : 0;
-        $lost = $deficit > 100 ? (int) min(5, round(2 * $extra / $deficit)) : 0;
-        if ($lost >= 1) {
-            $text .= " Isso desfaz o esforço de {$lost} ".($lost === 1 ? 'dia útil.' : 'dias úteis.');
-        }
+        $text = '~'.$this->num(round($extra, -1)).' kcal a mais por dia no sábado e domingo.';
 
         return $this->make('📅', 'O fim de semana pesa mais', $text, 'Ver os dias', '/progresso?aba=semana');
     }
@@ -199,10 +193,8 @@ class WeekReview
         if ($goal <= 0 || $low->count() < 3 || $low->count() * 2 < $days->count()) {
             return null;
         }
-        $trains = $user->hasModule('workouts') && $this->log->dates($user->id, $today->subDays(7)->toDateString(), $today->toDateString())->isNotEmpty();
-        $why = $this->trend->objective($user) === 'lose' ? 'Ela dá saciedade e ajuda a perder gordura sem perder músculo.' : ($trains ? 'Ela ajuda seu corpo a se recuperar dos treinos.' : 'Ela dá saciedade e mantém os músculos.');
 
-        return $this->make('🥚', 'Proteína abaixo da meta', "Em {$low->count()} dos últimos {$days->count()} dias registrados, ficou longe dos ".$this->num($goal)." g. {$why}", 'De onde vem a sua', '/progresso?aba=alimentos&nutriente=protein');
+        return $this->make('🥚', 'Proteína abaixo da meta', 'Longe dos '.$this->num($goal)." g em {$low->count()} dos últimos {$days->count()} dias.", 'De onde vem a sua', '/progresso?aba=alimentos&nutriente=protein');
     }
 
     private function fewWeights(User $user, CarbonImmutable $today): ?array
@@ -211,7 +203,7 @@ class WeekReview
             return null;
         }
 
-        return $this->make('⚖️', 'Pese-se 2 vezes por semana', 'Com mais pesagens dá para separar o sobe e desce do dia a dia do que mudou de verdade.', 'Registrar peso', '/progresso?aba=peso&registrar=1');
+        return $this->make('⚖️', 'Pese-se 2 vezes por semana', 'Assim dá para ver se o peso mudou de verdade.', 'Registrar peso', '/progresso?aba=peso&registrar=1');
     }
 
     private function fewMeals(User $user, Collection $month, CarbonImmutable $today): ?array
@@ -221,7 +213,7 @@ class WeekReview
             return null;
         }
 
-        return $this->make('📝', 'Registre mais dias', $n === 0 ? 'Não há refeições registradas nos últimos 7 dias. Com 5 dias por semana, as contas ficam confiáveis.' : "Só {$n} dos últimos 7 dias ".($n === 1 ? 'tem' : 'têm').' refeições. Com 5 dias por semana, as contas ficam confiáveis.', 'Registrar refeição', '/adicionar');
+        return $this->make('📝', 'Registre mais dias', "Refeições em {$n} dos últimos 7 dias. Tente 5.", 'Registrar refeição', '/adicionar');
     }
 
     /** De quinta em diante, se a meta da semana ainda dá e falta treino */
@@ -235,7 +227,7 @@ class WeekReview
             return null;
         }
 
-        return $this->make('🎯', $left === 1 ? 'Falta 1 treino para a meta' : "Faltam {$left} treinos para a meta", 'A semana fecha no sábado. Um treino curto também conta.', 'Treinar', '/treinos?treinar=1');
+        return $this->make('🎯', $left === 1 ? 'Falta 1 treino para a meta' : "Faltam {$left} treinos para a meta", 'Até sábado. Treino curto também conta.', 'Treinar', '/treinos?treinar=1');
     }
 
     /** Pouca água nos dias de treino */
@@ -256,7 +248,7 @@ class WeekReview
             return null;
         }
 
-        return $this->make('🚰', 'Beba mais nos dias de treino', "Em {$low->count()} dos últimos {$days->count()} dias de treino, a água ficou bem abaixo da meta.", 'Ligar lembretes', '/lembretes');
+        return $this->make('🚰', 'Beba mais nos dias de treino', "Faltou água em {$low->count()} dos últimos {$days->count()} treinos.", 'Ligar lembretes', '/lembretes');
     }
 
     /** Come menos nos dias em que cumpre o jejum */
@@ -274,7 +266,7 @@ class WeekReview
         }
         $less = $not->avg(fn ($d) => $kcal[$d['date']]) - $met->avg(fn ($d) => $kcal[$d['date']]);
 
-        return $less < 150 ? null : $this->make('⏱️', 'O jejum está ajudando', 'Nos dias em que você cumpriu o jejum, comeu ~'.$this->num(round($less, -1)).' kcal a menos.', 'Ver meu jejum', '/jejum');
+        return $less < 150 ? null : $this->make('⏱️', 'O jejum está ajudando', '~'.$this->num(round($less, -1)).' kcal a menos nos dias de jejum.', 'Ver meu jejum', '/jejum');
     }
 
     /**
