@@ -76,15 +76,13 @@ export function ExerciseRunner(props: {
   /** Só enquanto descansa */
   restEndsAt: number | null
   restSeconds: number
-  notice: { text: string; undoKey?: string } | null
-  onUndoNotice: () => void
+  notice: string | null
   onCompleteSet: (kg: number | null) => void
   onEditSet: (index: number, kg: number | null) => void
   onUndoSet: (index: number) => void
   onAddSet: () => void
   onAdjustRest: (deltaSeconds: number) => void
   onSkipRest: () => void
-  onNext: () => void
   onAdjust: () => void
   onClose: () => void
 }) {
@@ -154,12 +152,7 @@ export function ExerciseRunner(props: {
             )}
           </div>
 
-          {resting && notice && !area.keyboard && (
-            <p className="mt-3 flex items-center justify-center gap-3 text-sm font-semibold" role="status">
-              <span className="truncate">{notice.text}</span>
-              {notice.undoKey && <button onClick={props.onUndoNotice} className="shrink-0 py-1 text-link">Desfazer</button>}
-            </p>
-          )}
+          {resting && notice && !area.keyboard && <p className="mt-3 text-center font-bold text-link" role="status">{notice}</p>}
 
           <div className={`min-h-0 flex-1 flex-col items-center justify-center gap-4 py-3 text-center ${area.keyboard ? 'hidden' : 'flex'}`}>
             <AnimatePresence mode="wait" initial={false}>
@@ -214,7 +207,7 @@ export function ExerciseRunner(props: {
 
         <div className={footer(area.keyboard)}>
           {complete ? (
-            <Button onClick={props.onNext} className="!h-16 text-lg">Continuar</Button>
+            <Button onClick={props.onClose} className="!h-16 text-lg">Voltar para a lista</Button>
           ) : resting ? (
             <Button onClick={props.onSkipRest} className="!h-16 text-lg"><Play className="size-6 fill-current" /> Começar série {setNumber}</Button>
           ) : holdSeconds > 0 && !holdEndsAt ? (

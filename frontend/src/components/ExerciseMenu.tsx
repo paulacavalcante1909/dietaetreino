@@ -1,21 +1,17 @@
-import { ArrowDownToLine, CheckCheck, ChevronRight, Repeat, Shuffle, Trash2, type LucideIcon } from 'lucide-react'
+import { CheckCheck, ChevronRight, Repeat, type LucideIcon } from 'lucide-react'
 import { REST_OPTIONS, type RunItem } from '../lib/run'
 import { isTimed, prescription } from '../lib/workout'
 import { Sheet } from './Sheet'
 
 const restLabel = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)
 
-/** Ajustes de um exercício do treino de hoje: o mesmo menu na lista e durante a execução. */
-export function ExerciseMenu({ item, canPostpone, restSeconds, onRest, onSwap, onSets, onLater, onEnd, onRemove, onClose }: {
+/** Ajustes do exercício em execução (só hoje): séries, descanso e encerrar antes. */
+export function ExerciseMenu({ item, restSeconds, onRest, onSets, onEnd, onClose }: {
   item: RunItem | null
-  canPostpone: boolean
   restSeconds: number
   onRest: (s: number) => void
-  onSwap: () => void
   onSets: () => void
-  onLater: () => void
   onEnd: () => void
-  onRemove: () => void
   onClose: () => void
 }) {
   const run = (fn: () => void) => () => {
@@ -28,11 +24,8 @@ export function ExerciseMenu({ item, canPostpone, restSeconds, onRest, onSwap, o
       {item && (
         <div className="space-y-4">
           <div className="divide-y divide-line rounded-2xl bg-soft">
-            {canPostpone && <Row icon={ArrowDownToLine} label="Fazer depois" onClick={run(onLater)} />}
-            {!item.done && <Row icon={Shuffle} label="Trocar exercício" onClick={run(onSwap)} />}
             <Row icon={Repeat} label={isTimed(item) ? 'Tempo' : 'Séries e repetições'} value={prescription(item)} onClick={run(onSets)} />
             {partial && <Row icon={CheckCheck} label="Encerrar aqui" value={`${item.setsDone} de ${item.sets}`} onClick={run(onEnd)} />}
-            <Row icon={Trash2} label="Tirar de hoje" danger onClick={run(onRemove)} />
           </div>
           {!isTimed(item) && (
             <div>
@@ -50,13 +43,13 @@ export function ExerciseMenu({ item, canPostpone, restSeconds, onRest, onSwap, o
   )
 }
 
-function Row({ icon: Icon, label, value, danger, onClick }: { icon: LucideIcon; label: string; value?: string; danger?: boolean; onClick: () => void }) {
+function Row({ icon: Icon, label, value, onClick }: { icon: LucideIcon; label: string; value?: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`flex w-full items-center gap-3 px-4 py-3.5 text-left font-semibold active:opacity-60 ${danger ? 'text-danger' : ''}`}>
-      <Icon className={`size-5 shrink-0 ${danger ? '' : 'text-link'}`} />
+    <button onClick={onClick} className="flex w-full items-center gap-3 px-4 py-3.5 text-left font-semibold active:opacity-60">
+      <Icon className="size-5 shrink-0 text-link" />
       <span className="flex-1">{label}</span>
       {value && <span className="text-sm font-normal text-muted">{value}</span>}
-      {!danger && <ChevronRight className="size-5 shrink-0 text-muted" />}
+      <ChevronRight className="size-5 shrink-0 text-muted" />
     </button>
   )
 }
