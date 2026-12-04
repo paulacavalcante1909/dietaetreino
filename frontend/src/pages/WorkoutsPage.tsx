@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ExerciseImage } from '../components/ExerciseImage'
 import { Ring } from '../components/Ring'
 import { openTrain } from '../components/Layout'
+import { ImportWorkoutButton } from '../components/ImportWorkoutButton'
 import { WeeklyGoalSheet } from '../components/WeeklyGoalSheet'
 import { Button, Card, EmptyState } from '../components/ui'
 import { api } from '../lib/api'
@@ -173,6 +174,7 @@ export function WorkoutsPage() {
         <Card>
           <EmptyState title="Monte sua ficha" text="Crie o Treino A, B, C… com exercícios da biblioteca. Ou treine sem ficha com um exercício avulso.">
             <div className="w-full space-y-2">
+              <ImportWorkoutButton />
               <Button onClick={() => navigate('/treinos/fichas-prontas')}>
                 <LayoutList className="size-5" /> Usar uma ficha pronta
               </Button>
@@ -227,6 +229,7 @@ export function WorkoutsPage() {
 
       {workouts && workouts.length > 0 && (
         <div className="space-y-2">
+          <ImportWorkoutButton />
           <Button variant="ghost" onClick={create} loading={creating}>
             <Plus className="size-5" /> Novo treino
           </Button>

@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Exceptions\PhotoReadException;
+use App\Exceptions\AiReadException;
 use App\Models\User;
 
 /** Lê a foto de uma tabela nutricional (padrão ANVISA) e devolve os valores para o cadastro de alimento. */
@@ -21,20 +21,21 @@ class NutritionLabelReader
     - name e brand: só se aparecerem na foto; senão null.
     TXT;
 
-    public function __construct(private PhotoReader $reader) {}
+    public function __construct(private AiReader $reader) {}
 
     /**
+     * @param  array<string, mixed>  $photo  AiReader::file()
      * @return array{name: ?string, brand: ?string, basis_qty: ?float, basis_unit: 'g'|'ml', serving_qty: ?float, serving_label: ?string, kcal: ?float, carbs: ?float, protein: ?float, fat: ?float, sodium_mg: ?float, fiber: ?float}
      */
-    public function read(User $user, string $image, string $mediaType): array
+    public function read(User $user, array $photo): array
     {
-        $d = $this->reader->read($user, 'label', $image, $mediaType, self::PROMPT, 'Leia a tabela nutricional desta foto.', self::schema());
+        $d = $this->reader->read($user, 'label', [$photo], self::PROMPT, 'Leia a tabela nutricional desta foto.', self::schema());
 
         $n = fn (string $k): ?float => isset($d[$k]) && is_numeric($d[$k]) && $d[$k] >= 0 ? round((float) $d[$k], 2) : null;
         $s = fn (string $k): ?string => isset($d[$k]) && is_string($d[$k]) && trim($d[$k]) !== '' ? mb_substr(trim($d[$k]), 0, 120) : null;
 
         if (! ($d['readable'] ?? false) || ($n('kcal') === null && $n('carbs') === null)) {
-            throw new PhotoReadException($s('problem') ?? 'Não consegui ler a tabela. Tente mais perto, com boa luz.');
+            throw new AiReadException($s('problem') ?? 'Não consegui ler a tabela. Tente mais perto, com boa luz.');
         }
 
         return [

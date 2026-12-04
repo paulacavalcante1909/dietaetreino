@@ -12,6 +12,7 @@ import type { DayData, Workout } from '../lib/types'
 import { letter, suggestedMinutes } from '../lib/workout'
 import { GroupList } from '../pages/GroupsPage'
 import { ExerciseImage } from './ExerciseImage'
+import { ImportWorkoutButton } from './ImportWorkoutButton'
 import { openTrain } from './Layout'
 import { RemindersPrompt } from './RemindersPrompt'
 import { StoriesRow } from './StoriesRow'
@@ -178,6 +179,7 @@ function NextWorkout({ workouts, trainedToday, isNew }: { workouts: Workout[]; t
             <Link to="/treinos/fichas-prontas" className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary font-bold text-white active:scale-[0.98]">
               <LayoutList className="size-5" /> Ver fichas prontas
             </Link>
+            <ImportWorkoutButton />
             <Button variant="ghost" onClick={openTrain}>Treinar sem ficha ou registrar</Button>
           </Hero>
         ) : (

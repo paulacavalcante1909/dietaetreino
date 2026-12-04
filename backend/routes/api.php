@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AiReadController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CheckinController;
 use App\Http\Controllers\Api\DayController;
@@ -12,7 +13,6 @@ use App\Http\Controllers\Api\GroupController;
 use App\Http\Controllers\Api\MealController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PasswordResetController;
-use App\Http\Controllers\Api\PhotoReadController;
 use App\Http\Controllers\Api\RecipeController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\StatsController;
@@ -94,9 +94,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/foods/common', [FoodController::class, 'common']);
     Route::get('/foods/favorites', [FoodController::class, 'favorites']);
     Route::get('/foods/mine', [FoodController::class, 'mine']);
-    Route::get('/ai', [PhotoReadController::class, 'status']);
-    Route::post('/foods/label', [PhotoReadController::class, 'label'])->middleware('throttle:10,1');
-    Route::post('/foods/plate', [PhotoReadController::class, 'plate'])->middleware('throttle:10,1');
+    Route::get('/ai', [AiReadController::class, 'status']);
+    Route::post('/foods/label', [AiReadController::class, 'label'])->middleware('throttle:10,1');
+    Route::post('/foods/plate', [AiReadController::class, 'plate'])->middleware('throttle:10,1');
     Route::post('/foods', [FoodController::class, 'store']);
     Route::get('/foods/{food}', [FoodController::class, 'show']);
     Route::put('/foods/{food}', [FoodController::class, 'update']);
@@ -128,6 +128,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/workout-templates/{slug}/copy', [WorkoutTemplateController::class, 'copy']);
     Route::get('/workouts', [WorkoutController::class, 'index']);
     Route::post('/workouts', [WorkoutController::class, 'store']);
+    Route::post('/workouts/read', [AiReadController::class, 'workout'])->middleware('throttle:10,1');
+    Route::post('/workouts/import', [WorkoutController::class, 'import']);
     Route::put('/workouts/order', [WorkoutController::class, 'reorder']);
     Route::get('/workouts/{workout}', [WorkoutController::class, 'show']);
     Route::put('/workouts/{workout}', [WorkoutController::class, 'update']);

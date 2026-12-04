@@ -11,6 +11,14 @@ class Workout extends Model
 
     protected $hidden = ['user_id', 'created_at'];
 
+    /** Nome na ficha pela posição: "Treino A - Peito" (ou só "Treino A") */
+    public static function nameFor(int $position, ?string $title): string
+    {
+        $letter = $position < 26 ? chr(65 + $position) : (string) ($position + 1);
+
+        return mb_substr("Treino {$letter}".(filled($title) ? ' - '.trim($title) : ''), 0, 80);
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(WorkoutItem::class)->orderBy('position')->orderBy('id');

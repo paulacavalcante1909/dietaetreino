@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ask } from '../components/Dialog'
 import { ExerciseImage } from '../components/ExerciseImage'
+import { ImportWorkoutButton } from '../components/ImportWorkoutButton'
 import { Sheet } from '../components/Sheet'
 import { useToast } from '../components/Toast'
 import { BackButton, Button, Spinner } from '../components/ui'
@@ -76,6 +77,8 @@ export function TemplatesPage() {
         <h1 className="text-xl font-bold">Fichas prontas</h1>
       </header>
       <p className="mb-5 pl-[52px] text-sm text-muted">Copie para a sua ficha e ajuste do seu jeito.</p>
+
+      <div className="mb-4 empty:hidden"><ImportWorkoutButton /></div>
 
       <ul className="space-y-3">
         {templates.map((t) => (

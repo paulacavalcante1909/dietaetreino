@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import { animate, AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion'
 import { Eye, Flame, Route, Send, Timer, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../lib/api'
@@ -18,7 +18,8 @@ interface Viewer {
 
 /**
  * Stories em tela cheia: cada treino postado nas últimas 24 h, pessoa por pessoa, passando sozinho a cada 6 s.
- * Toque à direita/esquerda = próximo/anterior · segurar = pausar · arrastar para baixo = fechar.
+ * Toque à direita/esquerda = próximo/anterior · deslizar para os lados também · segurar = pausar ·
+ * arrastar para baixo (ou rolar, no computador) = fechar.
  */
 export function StoryViewer({ stories, start, onClose, onChange }: { stories: Story[]; start: number; onClose: () => void; onChange: (s: Story) => void }) {
   const toast = useToast()
@@ -29,7 +30,9 @@ export function StoryViewer({ stories, start, onClose, onChange }: { stories: St
   const [viewers, setViewers] = useState<Viewer[] | null>(null)
   const holdTimer = useRef<number>(undefined)
   const held = useRef(false)
-  const dragY = useRef<number | null>(null)
+  const from = useRef<{ x: number; y: number; t: number } | null>(null)
+  const y = useMotionValue(0) // a tela acompanha o dedo ao arrastar para baixo
+  const fade = useTransform(y, [0, 320], [1, 0.35])
   const story = stories[index]
   // Barrinhas só dos stories desta pessoa
   const mine = stories.map((s, i) => ({ s, i })).filter((x) => x.s.user.id === story.user.id)
@@ -68,22 +71,60 @@ export function StoryViewer({ stories, start, onClose, onChange }: { stories: St
 
   const down = (e: React.PointerEvent) => {
     held.current = false
-    dragY.current = e.clientY
+    from.current = { x: e.clientX, y: e.clientY, t: performance.now() }
+    e.currentTarget.setPointerCapture(e.pointerId) // o gesto continua mesmo saindo da foto
     holdTimer.current = window.setTimeout(() => {
       held.current = true
       setPaused(true)
     }, 220)
   }
-  const up = (e: React.PointerEvent) => {
+  const move = (e: React.PointerEvent) => {
+    if (!from.current) return
+    const dx = e.clientX - from.current.x
+    const dy = e.clientY - from.current.y
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return
+    window.clearTimeout(holdTimer.current) // está arrastando, não segurando
+    setPaused(true)
+    y.set(dy > 0 && dy > Math.abs(dx) ? dy : 0)
+  }
+  const cancel = () => {
     window.clearTimeout(holdTimer.current)
-    const dy = dragY.current !== null ? e.clientY - dragY.current : 0
-    dragY.current = null
-    if (dy > 90) return onClose() // arrastou para baixo
-    if (held.current) return setPaused(false)
-    const x = e.clientX / window.innerWidth
-    if (x < 0.33) prev()
+    from.current = null
+    setPaused(false)
+    animate(y, 0, { type: 'spring', stiffness: 400, damping: 38 })
+  }
+  const up = (e: React.PointerEvent) => {
+    const start = from.current
+    const wasHeld = held.current
+    if (!start) return
+    const dx = e.clientX - start.x
+    const dy = e.clientY - start.y
+    // Puxou bastante, ou deu um puxão rápido, para baixo
+    const speed = dy / Math.max(1, performance.now() - start.t) // px por ms
+    if (dy > Math.abs(dx) && (dy > 90 || (dy > 30 && speed > 0.25))) {
+      window.clearTimeout(holdTimer.current)
+      from.current = null
+      return onClose()
+    }
+    cancel()
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) return dx < 0 ? next() : prev()
+    if (wasHeld || Math.abs(dx) > 10 || Math.abs(dy) > 10) return // só segurou, ou desistiu de arrastar
+    if (e.clientX / window.innerWidth < 0.33) prev()
     else next()
   }
+
+  // Computador: rolar fecha, Esc também
+  useEffect(() => {
+    if (viewers !== null) return
+    const onWheel = (e: WheelEvent) => Math.abs(e.deltaY) > 25 && Math.abs(e.deltaY) > Math.abs(e.deltaX) && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('wheel', onWheel, { passive: true })
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('wheel', onWheel)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [viewers, onClose])
 
   const react = async (emoji: string) => {
     navigator.vibrate?.(15)
@@ -111,9 +152,9 @@ export function StoryViewer({ stories, start, onClose, onChange }: { stories: St
   const w = story.workout
   return (
     <motion.div className="fixed inset-0 z-50 bg-black text-white" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
-      <div className="relative mx-auto flex h-full max-w-lg flex-col">
+      <motion.div style={{ y, opacity: fade }} className="relative mx-auto flex h-full max-w-lg flex-col">
         {/* Foto + área de toque */}
-        <div className="absolute inset-0 select-none" onPointerDown={down} onPointerUp={up} onPointerCancel={() => setPaused(false)}>
+        <div className="absolute inset-0 touch-none select-none" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
           <AnimatePresence mode="wait">
             <motion.img key={story.session_id} src={story.photo_url ?? ''} alt={`Treino de ${story.user.name}`} className="size-full object-cover" initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} exit={{ opacity: 0.4 }} draggable={false} />
           </AnimatePresence>
@@ -122,20 +163,20 @@ export function StoryViewer({ stories, start, onClose, onChange }: { stories: St
         </div>
 
         {/* Barrinhas: um por treino desta pessoa */}
-        <div className="safe-top relative flex gap-1 px-3 pt-3">
+        <div className="safe-top pointer-events-none relative flex gap-1 px-3 pt-3">
           {mine.map(({ s, i }) => (
             <span key={s.session_id} className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30">
               <span className="block h-full bg-white" style={{ width: `${i < index ? 100 : i === index ? progress * 100 : 0}%` }} />
             </span>
           ))}
         </div>
-        <header className="relative flex items-center gap-2.5 px-4 pt-3">
+        <header className="pointer-events-none relative flex items-center gap-2.5 px-4 pt-3">
           <UserAvatar user={story.user} size={36} className="ring-2 ring-white/70" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-bold">{story.is_me ? 'Seu treino' : story.user.name}</span>
             <span className="block text-xs text-white/75">{ago(story.posted_at)}</span>
           </span>
-          <button onClick={onClose} aria-label="Fechar" className="flex size-10 items-center justify-center rounded-full active:bg-white/15"><X className="size-6" /></button>
+          <button onClick={onClose} aria-label="Fechar" className="pointer-events-auto flex size-10 items-center justify-center rounded-full active:bg-white/15"><X className="size-6" /></button>
         </header>
 
         {/* Treino */}
@@ -178,7 +219,7 @@ export function StoryViewer({ stories, start, onClose, onChange }: { stories: St
             </>
           )}
         </div>
-      </div>
+      </motion.div>
 
       <Sheet open={viewers !== null} onClose={() => setViewers(null)} title="Quem viu">
         {viewers?.length === 0 ? (

@@ -30,6 +30,7 @@ import { FastingPage } from './pages/FastingPage'
 import { modulesOf } from './lib/modules'
 import { GroupsPage } from './pages/GroupsPage'
 import { GroupPage } from './pages/GroupPage'
+import { ImportWorkoutPage } from './pages/ImportWorkoutPage'
 import { InvitePage } from './pages/InvitePage'
 import { WorkoutsPage } from './pages/WorkoutsPage'
 
@@ -86,6 +87,7 @@ export default function App() {
             <Route path="/receitas" element={<Private><RecipesPage /></Private>} />
             <Route path="/receitas/nova" element={<Private><RecipeEditorPage /></Private>} />
             <Route path="/receitas/:id" element={<Private><RecipeEditorPage /></Private>} />
+            <Route path="/treinos/importar" element={<Private><ImportWorkoutPage /></Private>} />
             <Route path="/treinos/fichas-prontas" element={<Private><TemplatesPage /></Private>} />
             <Route path="/treinos/:id" element={<Private><WorkoutPage /></Private>} />
             <Route path="/treinos/:id/iniciar" element={<Private><WorkoutSessionPage /></Private>} />

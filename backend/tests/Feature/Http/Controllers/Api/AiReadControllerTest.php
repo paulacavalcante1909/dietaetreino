@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Http\Controllers\Api;
 
-use App\Exceptions\PhotoReadException;
+use App\Exceptions\AiReadException;
 use App\Models\AiUsage;
+use App\Models\Exercise;
 use App\Models\Food;
 use App\Models\User;
-use App\Services\PhotoReader;
+use App\Models\Workout;
+use App\Services\AiReader;
 use App\Services\PlateReader;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -14,14 +16,14 @@ use Illuminate\Testing\TestResponse;
 use Mockery\MockInterface;
 use Tests\TestCase;
 
-class PhotoReadControllerTest extends TestCase
+class AiReadControllerTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
     /** A IA responde isto (sem chamar a API de verdade) */
     private function aiAnswers(array $data): void
     {
-        $this->mock(PhotoReader::class, fn (MockInterface $m) => $m->shouldReceive('read')->andReturn($data));
+        $this->mock(AiReader::class, fn (MockInterface $m) => $m->shouldReceive('read')->andReturn($data));
     }
 
     private function send(User $user, string $path, array $data = []): TestResponse
@@ -107,9 +109,9 @@ class PhotoReadControllerTest extends TestCase
         $this->send($ana, 'plate')->assertStatus(429);
 
         $bia = User::factory()->create();
-        $this->assertSame(2, app(PhotoReader::class)->remaining($bia));
+        $this->assertSame(2, app(AiReader::class)->remaining($bia));
         $use(User::factory()->create());
-        $this->assertSame(0, app(PhotoReader::class)->remaining($bia)); // teto geral do dia
+        $this->assertSame(0, app(AiReader::class)->remaining($bia)); // teto geral do dia
     }
 
     public function test_without_api_key_the_feature_is_hidden_and_refuses(): void
@@ -126,7 +128,76 @@ class PhotoReadControllerTest extends TestCase
         $user = User::factory()->create();
         $this->send($user, 'plate', ['photo' => UploadedFile::fake()->create('a.pdf', 10, 'application/pdf')])->assertJsonValidationErrors('photo');
 
-        $this->mock(PhotoReader::class, fn (MockInterface $m) => $m->shouldReceive('read')->andThrow(new PhotoReadException('Tente de novo em instantes.', 503)));
+        $this->mock(AiReader::class, fn (MockInterface $m) => $m->shouldReceive('read')->andThrow(new AiReadException('Tente de novo em instantes.', 503)));
         $this->send($user, 'plate')->assertStatus(503)->assertJsonPath('message', 'Tente de novo em instantes.');
+    }
+
+    private function exercise(array $data = []): array
+    {
+        return ['written' => 'Supino reto', 'exercise_id' => null, 'name' => 'Supino reto', 'muscle_group' => 'peito', 'sets' => 3, 'reps' => '12', 'notes' => null, 'sure' => true, ...$data];
+    }
+
+    private function library(string $name, string $group, ?User $owner = null): Exercise
+    {
+        return Exercise::forceCreate(['user_id' => $owner?->id, 'name' => $name, 'muscle_group' => $group]);
+    }
+
+    public function test_workout_sheet_becomes_workouts_linked_to_the_library(): void
+    {
+        $user = User::factory()->create();
+        $bench = $this->library('Supino reto com barra (teste)', 'peito');
+        $foreign = $this->library('De outra pessoa', 'costas', User::factory()->create());
+        $this->aiAnswers(['is_workout' => true, 'problem' => null, 'days_per_week' => 4, 'workouts' => [
+            ['title' => 'Peito', 'items' => [
+                $this->exercise(['exercise_id' => $bench->id, 'notes' => '20 kg']),
+                $this->exercise(['written' => 'Puxada maluca', 'name' => 'Puxada maluca no elástico', 'muscle_group' => 'costas', 'sets' => 50, 'reps' => '']),
+                $this->exercise(['name' => 'Alheio', 'exercise_id' => $foreign->id]),
+            ]],
+            ['title' => 'Vazio', 'items' => []],
+        ]]);
+
+        $r = $this->actingAs($user)->postJson('/api/workouts/read', ['text' => 'Treino A: supino 3x12'])->assertOk()->json();
+        $this->assertSame(4, $r['days_per_week']);
+        $this->assertCount(1, $r['workouts']); // treino sem exercício não entra
+        [$a, $b, $c] = $r['workouts'][0]['items'];
+        $this->assertSame([$bench->id, '20 kg'], [$a['exercise']['id'], $a['notes']]);
+        $this->assertSame([null, 'Puxada maluca no elástico', 10, '12', false], [$b['exercise'], $b['name'], $b['sets'], $b['reps'], $b['sure']]);
+        $this->assertNull($c['exercise']); // exercício de outra pessoa
+        $this->assertDatabaseCount('workouts', 0); // nada é salvo sozinho
+    }
+
+    public function test_workout_sheet_accepts_photos_pdf_or_text_and_explains_problems(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->postJson('/api/workouts/read', [])->assertJsonValidationErrors('text');
+        $post = fn (array $files) => $this->actingAs($user)->post('/api/workouts/read', ['files' => $files], ['Accept' => 'application/json']);
+        $post([UploadedFile::fake()->create('treino.docx', 10)])->assertJsonValidationErrors('files.0');
+        $post(array_fill(0, 5, UploadedFile::fake()->image('a.jpg')))->assertJsonValidationErrors('files');
+
+        $this->aiAnswers(['is_workout' => false, 'problem' => 'Isto é uma receita de bolo.', 'days_per_week' => null, 'workouts' => []]);
+        $post([UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->create('b.pdf', 10, 'application/pdf')])->assertUnprocessable()->assertJsonPath('message', 'Isto é uma receita de bolo.');
+    }
+
+    public function test_checked_sheet_is_added_or_replaces_the_current_one(): void
+    {
+        $user = User::factory()->create();
+        $bench = $this->library('Supino reto com barra (teste)', 'peito');
+        $new = ['exercise_id' => null, 'name' => 'Puxada no elástico', 'muscle_group' => 'costas', 'sets' => 3, 'reps' => '8-12', 'notes' => 'devagar'];
+        $body = fn (string $mode) => ['mode' => $mode, 'workouts' => [
+            ['title' => 'Peito', 'items' => [['exercise_id' => $bench->id, 'sets' => 4, 'reps' => '10'], $new]],
+            ['title' => null, 'items' => [$new]],
+        ]];
+
+        $this->actingAs($user)->postJson('/api/workouts/import', $body('add'))->assertCreated()
+            ->assertJsonPath('workouts.0.name', 'Treino A - Peito')->assertJsonPath('workouts.1.name', 'Treino B')->assertJsonPath('workouts.0.items.1.notes', 'devagar');
+        $this->assertSame(1, Exercise::where('user_id', $user->id)->count()); // o mesmo exercício novo é criado uma vez só
+
+        $this->postJson('/api/workouts/import', $body('add'))->assertJsonPath('workouts.0.name', 'Treino C - Peito');
+        $this->postJson('/api/workouts/import', $body('replace'))->assertJsonPath('workouts.0.name', 'Treino A - Peito');
+        $this->assertSame(2, Workout::where('user_id', $user->id)->count());
+
+        $foreign = $this->library('De outra pessoa', 'costas', User::factory()->create());
+        $this->postJson('/api/workouts/import', ['mode' => 'replace', 'workouts' => [['title' => 'X', 'items' => [['exercise_id' => $foreign->id, 'sets' => 3, 'reps' => '10']]]]])->assertUnprocessable();
+        $this->assertSame(2, Workout::where('user_id', $user->id)->count()); // a ficha atual não se perde
     }
 }

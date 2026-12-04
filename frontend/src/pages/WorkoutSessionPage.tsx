@@ -1,5 +1,5 @@
 import { ask } from '../components/Dialog'
-import { Check, CloudUpload, Dumbbell, Flame, Pause, Pencil, Play, Timer, X } from 'lucide-react'
+import { Check, CloudUpload, Dumbbell, Flame, Pause, Pencil, Play, Plus, Timer, X } from 'lucide-react'
 import { HoldToDragItem } from '../components/HoldToDrag'
 import { enqueue, flush, isOffline, newRef } from '../lib/outbox'
 import { ExerciseRow, exerciseLine } from '../components/SessionSummary'
@@ -9,7 +9,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { ExerciseImage } from '../components/ExerciseImage'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { Ring } from '../components/Ring'
-import { SetsSheet } from '../components/SetsSheet'
+import { SetsSheet, type SetsValue } from '../components/SetsSheet'
+import { AddExercise } from '../components/AddExercise'
 import { hasDistance, isTimed, minutesOf, prescription, secondsOf } from '../lib/workout'
 import { useToast } from '../components/Toast'
 import { Alert, BackButton, Button, Mascot, Spinner } from '../components/ui'
@@ -83,6 +84,20 @@ export function WorkoutSessionPage() {
 }
 
 type SetRun = (fn: (r: RunState) => RunState) => void
+
+/** Exercício incluído durante o treino */
+const runItemFrom = (exercise: Exercise, v: SetsValue): RunItem => ({ key: `n-${Date.now()}`, exercise, sets: v.sets, reps: v.reps, notes: v.notes, distanceKm: v.distance_km ?? null, setsDone: 0, done: false })
+
+/** Carga da última vez (pré-preenche a série), também para o que entrou no meio do treino */
+const loadLastLoads = (it: RunItem, setRun: SetRun) => {
+  if (isTimed(it)) return
+  api<{ last: Record<string, { loads: number[] }> }>(`/stats/loads?names[]=${encodeURIComponent(it.exercise.name)}`)
+    .then((res) => {
+      const last = res.last[it.exercise.name]
+      if (last) setRun((r) => ({ ...r, items: r.items.map((i) => (i.key === it.key ? { ...i, lastLoads: last.loads } : i)) }))
+    })
+    .catch(() => {})
+}
 
 /* ───────────────────────── Lista editável (antes e durante o treino) ───────────────────────── */
 
@@ -326,6 +341,7 @@ function ActiveView({ run, setRun }: { run: RunState; setRun: SetRun }) {
 
   const cur = run.current !== null ? run.items[run.current] : null
   const [editing, setEditing] = useState(false)
+  const [adding, setAdding] = useState(false)
 
   // Editar no meio do treino: o progresso fica; se um exercício sair, o cronômetro dele para
   const setItems = (items: RunItem[]) =>
@@ -415,6 +431,23 @@ function ActiveView({ run, setRun }: { run: RunState; setRun: SetRun }) {
           </li>
         ))}
       </ol>
+
+      {/* Incluir na hora, sem sair do treino (a ficha não muda) */}
+      <div className="px-5 pt-3">
+        <button onClick={() => setAdding(true)} className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line py-4 text-sm font-semibold text-link active:bg-soft">
+          <Plus className="size-5" /> Adicionar exercício
+        </button>
+      </div>
+      <AddExercise
+        open={adding}
+        onClose={() => setAdding(false)}
+        onAdd={(e, v) => {
+          const it = runItemFrom(e, v)
+          setRun((r) => ({ ...r, items: [...r.items, it], ...(r.workoutId === 0 ? { workoutName: looseName([...r.items, it]) } : {}) }))
+          loadLastLoads(it, setRun)
+          toast({ text: `${e.name} incluído no treino de hoje ✓` })
+        }}
+      />
 
       <div className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/90 backdrop-blur-lg">
         <div className="mx-auto max-w-lg px-5 py-3">
@@ -785,6 +818,26 @@ function FinishedView({ run, setRun }: { run: RunState; setRun: SetRun }) {
     leave('/')
   }
 
+  // Mais um exercício depois de encerrar: o registro já salvo sai (é refeito completo no fim) e o treino continua
+  const [adding, setAdding] = useState(false)
+  const [resuming, setResuming] = useState(false)
+  const resumeWith = async (e: Exercise, v: SetsValue) => {
+    setResuming(true)
+    try {
+      await api(`/workout-sessions/${run.sessionId}`, { method: 'DELETE' })
+    } catch (err) {
+      toast({ text: (err as ApiError).message })
+      setResuming(false)
+      return
+    }
+    const it = runItemFrom(e, v)
+    setRun((r) => ({
+      ...r, phase: 'active', finishedAt: null, sessionId: null, kcalBurned: null, durationSeconds: null, items: [...r.items, it], current: r.items.length,
+      ...(r.workoutId === 0 ? { workoutName: looseName([...r.items, it]) } : {}),
+    }))
+    loadLastLoads(it, setRun)
+  }
+
   // Desfazer: apaga o treino salvo (e as calorias gastas dele)
   const undo = async () => {
     if (!(await ask({ title: 'Cancelar este treino?', text: 'Ele não será registrado e as calorias gastas são removidas.', confirmLabel: 'Cancelar treino', cancelLabel: 'Manter treino', danger: true }))) return
@@ -844,6 +897,13 @@ function FinishedView({ run, setRun }: { run: RunState; setRun: SetRun }) {
       )}
 
       <div className="mt-auto space-y-3 pt-8">
+        {/* O último exercício encerra o treino sozinho: daqui dá para continuar com mais um */}
+        {run.sessionId && (
+          <button onClick={() => setAdding(true)} disabled={resuming || finishing} className="flex w-full items-center justify-center gap-2 py-1 text-sm font-semibold text-link disabled:opacity-50">
+            <Plus className="size-4" /> {resuming ? 'Voltando ao treino…' : 'Fazer mais um exercício'}
+          </button>
+        )}
+        <AddExercise open={adding} onClose={() => setAdding(false)} onAdd={resumeWith} />
         {/* Foto obrigatória: o seletor (câmera ou galeria) abre assim que o treino termina */}
         <WorkoutPhotoField photo={photo} onChange={setPhoto} autoOpen />
         <GroupPostChips state={groupPost} />

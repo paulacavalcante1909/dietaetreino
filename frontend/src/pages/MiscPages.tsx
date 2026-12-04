@@ -29,7 +29,7 @@ export function TermsPage() {
           <li><strong>Conta:</strong> nome, e-mail e senha (guardada de forma criptografada, nunca em texto).</li>
           <li><strong>Saúde e hábitos</strong> (dados pessoais sensíveis pela LGPD): metas, alimentos registrados, água, peso, fichas e treinos realizados, gasto calórico estimado.</li>
           <li><strong>Fotos dos treinos</strong>, se você optar por enviar.</li>
-          <li><strong>Fotos de comida e de rótulos</strong>, se você usar a leitura por IA (não ficam guardadas).</li>
+          <li><strong>Fotos de comida, de rótulos e fichas de treino</strong>, se você usar a leitura por IA (não ficam guardadas).</li>
           <li>Preferências do app (tema, metas, refeições). Não coletamos localização, contatos nem dados de outros apps.</li>
         </ul>
 
@@ -37,8 +37,8 @@ export function TermsPage() {
         <p>
           Usamos seus dados <strong>somente para fazer o app funcionar para você</strong>: mostrar seu dia, seu histórico e seus gráficos. A base legal é o
           seu <strong>consentimento</strong> (LGPD, art. 11, I), dado ao aceitar estes termos, e a execução do serviço que você solicitou. Não vendemos,
-          não alugamos e não compartilhamos seus dados com anunciantes. O único envio a terceiros é o das fotos de comida e de rótulos que você pedir para a
-          inteligência artificial ler (item 4).
+          não alugamos e não compartilhamos seus dados com anunciantes. O único envio a terceiros é o das fotos de comida e de rótulos e dos treinos que você
+          pedir para a inteligência artificial ler (item 4).
         </p>
 
         <h2 className="pt-2 font-semibold text-ink">4. Onde ficam e quem acessa</h2>
@@ -48,10 +48,11 @@ export function TermsPage() {
           Food Facts sem enviar dados seus.
         </p>
         <p>
-          <strong>Leitura de fotos por inteligência artificial (opcional):</strong> quando você fotografa um prato ou uma tabela nutricional, a foto e a
-          observação que você escrever são enviadas à <strong>Anthropic</strong> (empresa dos Estados Unidos que fornece a IA Claude) só para reconhecer os
-          alimentos. Não enviamos seu nome, e-mail nem outros dados da conta. A foto não fica guardada no app; a Anthropic pode mantê-la por tempo limitado,
-          conforme a política dela. Os resultados são estimativas: confira antes de registrar. Para não usar, basta não enviar fotos de comida.
+          <strong>Leitura por inteligência artificial (opcional):</strong> quando você fotografa um prato ou uma tabela nutricional, ou importa um treino
+          (foto, PDF ou texto), esse conteúdo e o que você escrever junto são enviados à <strong>Anthropic</strong> (empresa dos Estados Unidos que fornece a IA Claude) só para reconhecer os
+          alimentos e exercícios. Não enviamos seu nome, e-mail nem outros dados da conta. O conteúdo não fica guardado no app; a Anthropic pode mantê-lo por tempo limitado,
+          conforme a política dela. Os resultados são estimativas: confira antes de salvar. Se a ficha tiver dados pessoais que você não quer enviar, cubra-os na
+          foto. Para não usar, basta não enviar.
         </p>
 
         <h2 className="pt-2 font-semibold text-ink">5. Por quanto tempo guardamos</h2>

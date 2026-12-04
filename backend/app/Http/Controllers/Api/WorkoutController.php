@@ -56,6 +56,57 @@ class WorkoutController extends Controller
         return response()->json(['workout' => $workout->load('items.exercise')], 201);
     }
 
+    /**
+     * Salva a ficha conferida pela pessoa (treinos lidos de foto, PDF ou texto), adicionando ou substituindo a atual.
+     * Exercício que não existe na biblioteca é criado para ela.
+     */
+    public function import(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'mode' => ['required', Rule::in(['add', 'replace'])],
+            'workouts' => ['required', 'array', 'min:1', 'max:10'],
+            'workouts.*.title' => ['nullable', 'string', 'max:60'],
+            'workouts.*.items' => ['required', 'array', 'min:1', 'max:40'],
+            'workouts.*.items.*.exercise_id' => ['nullable', 'integer'],
+            'workouts.*.items.*.name' => ['required_without:workouts.*.items.*.exercise_id', 'nullable', 'string', 'max:120'],
+            'workouts.*.items.*.muscle_group' => ['required_without:workouts.*.items.*.exercise_id', 'nullable', Rule::in(array_keys(Exercise::GROUPS))],
+            'workouts.*.items.*.sets' => ['required', 'integer', 'min:1', 'max:10'],
+            'workouts.*.items.*.reps' => ['required', 'string', 'max:20'],
+            'workouts.*.items.*.notes' => ['nullable', 'string', 'max:200'],
+        ], ['workouts.*.items.required' => 'Cada treino precisa de pelo menos um exercício.']);
+
+        $ids = collect($data['workouts'])->flatMap(fn ($w) => array_column($w['items'], 'exercise_id'))->filter()->unique();
+        abort_if(Exercise::visibleTo($user)->whereIn('id', $ids)->count() !== $ids->count(), 422, 'Um dos exercícios não existe mais. Escolha outro.');
+
+        $created = DB::transaction(function () use ($user, $data) {
+            if ($data['mode'] === 'replace') {
+                // Treinos já feitos continuam no histórico (ficam com o nome salvo no registro)
+                Workout::where('user_id', $user->id)->get()->each->delete();
+            }
+            $start = Workout::where('user_id', $user->id)->count();
+
+            return collect($data['workouts'])->values()->map(function (array $w, int $i) use ($user, $start) {
+                $workout = new Workout(['name' => Workout::nameFor($start + $i, $w['title'] ?? null), 'position' => $start + $i]);
+                $workout->user_id = $user->id;
+                $workout->save();
+                foreach (array_values($w['items']) as $pos => $item) {
+                    $workout->items()->create([
+                        'exercise_id' => $item['exercise_id'] ?? Exercise::ownOrCreate($user, $item['name'], $item['muscle_group'])->id,
+                        'position' => $pos,
+                        'sets' => $item['sets'],
+                        'reps' => trim($item['reps']),
+                        'notes' => $item['notes'] ?? null,
+                    ]);
+                }
+
+                return $workout->load('items.exercise');
+            });
+        });
+
+        return response()->json(['workouts' => $created], 201);
+    }
+
     /** Substitui nome e lista de exercícios (ordem = ordem do array). */
     public function update(Request $request, Workout $workout): JsonResponse
     {

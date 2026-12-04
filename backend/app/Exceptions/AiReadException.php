@@ -6,7 +6,7 @@ use Illuminate\Http\JsonResponse;
 use RuntimeException;
 
 /** A foto não pôde ser lida; a mensagem é para a pessoa. */
-class PhotoReadException extends RuntimeException
+class AiReadException extends RuntimeException
 {
     public function __construct(string $message, public readonly int $status = 422)
     {

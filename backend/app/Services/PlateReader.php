@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Exceptions\PhotoReadException;
+use App\Exceptions\AiReadException;
 use App\Models\Food;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -43,23 +43,24 @@ class PlateReader
 
     TXT;
 
-    public function __construct(private PhotoReader $reader) {}
+    public function __construct(private AiReader $reader) {}
 
     /**
+     * @param  array<string, mixed>  $photo  AiReader::file()
      * @return list<array{name: string, food: array<string, mixed>|null, estimate: array<string, mixed>|null, grams: float, unit: 'g'|'ml', measure: ?string, sure: bool}>
      */
-    public function read(User $user, string $image, string $mediaType, ?string $note = null): array
+    public function read(User $user, array $photo, ?string $note = null): array
     {
         $ask = 'O que há neste prato e quanto de cada coisa?';
         if ($note) {
             $ask .= "\n\nObservação da pessoa sobre o prato: {$note}";
         }
-        $d = $this->reader->read($user, 'plate', $image, $mediaType, self::PROMPT.$this->table(), $ask, self::schema(), 'medium');
+        $d = $this->reader->read($user, 'plate', [$photo], self::PROMPT.$this->table(), $ask, self::schema(), 'medium');
 
         $items = array_slice(array_filter($d['items'] ?? [], fn ($i) => is_array($i) && ($i['grams'] ?? 0) > 0 && trim((string) ($i['name'] ?? '')) !== ''), 0, self::MAX_ITEMS);
         if (! ($d['is_food'] ?? false) || ! $items) {
             $problem = is_string($d['problem'] ?? null) ? trim($d['problem']) : '';
-            throw new PhotoReadException($problem !== '' ? mb_substr($problem, 0, 200) : 'Não encontrei comida nesta foto. Tente de cima, com boa luz.');
+            throw new AiReadException($problem !== '' ? mb_substr($problem, 0, 200) : 'Não encontrei comida nesta foto. Tente de cima, com boa luz.');
         }
 
         // Só aceita números que existem mesmo na tabela

@@ -25,6 +25,20 @@ class Exercise extends Model
         static::saving(fn (Exercise $e) => $e->search_name = Food::normalize($e->name));
     }
 
+    /** Exercício da pessoa com este nome (reaproveita se já criou um igual) */
+    public static function ownOrCreate(User $user, string $name, string $group): self
+    {
+        $found = self::where('user_id', $user->id)->where('search_name', Food::normalize($name))->first();
+        if ($found) {
+            return $found;
+        }
+        $exercise = new self(['name' => trim($name), 'muscle_group' => $group]);
+        $exercise->user_id = $user->id;
+        $exercise->save();
+
+        return $exercise;
+    }
+
     public function scopeVisibleTo(Builder $q, User $user): Builder
     {
         return $q->where(fn ($w) => $w->whereNull('user_id')->orWhere('user_id', $user->id));

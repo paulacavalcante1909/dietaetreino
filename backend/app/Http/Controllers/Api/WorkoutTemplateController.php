@@ -47,8 +47,7 @@ class WorkoutTemplateController extends Controller
             $created = [];
             foreach ($template['workouts'] as $i => $w) {
                 $n = $start + $i;
-                $letter = $n < 26 ? chr(65 + $n) : (string) ($n + 1);
-                $workout = new Workout(['name' => mb_substr("Treino {$letter} - {$w['title']}", 0, 80), 'position' => $n]);
+                $workout = new Workout(['name' => Workout::nameFor($n, $w['title']), 'position' => $n]);
                 $workout->user_id = $user->id;
                 $workout->save();
                 foreach ($this->items($w['items'], $exercises)->values() as $pos => $item) {
