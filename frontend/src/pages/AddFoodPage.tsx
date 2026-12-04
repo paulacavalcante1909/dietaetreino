@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, ChevronUp, X } from 'lucide-react'
+import { Check, ChevronUp } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ask, askText } from '../components/Dialog'
@@ -11,6 +11,7 @@ import { LazyBarcodeScanner as BarcodeScanner } from '../components/LazyBarcodeS
 import { MealHistory } from '../components/MealCard'
 import { MealSuggestions } from '../components/MealSuggestions'
 import { PlatePhoto } from '../components/PlatePhoto'
+import { PlateSheet } from '../components/PlateSheet'
 import { RecipeSheet, type RecipeAdjustment } from '../components/RecipeSheet'
 import { fmtKcal } from '../components/Ring'
 import { useToast } from '../components/Toast'
@@ -18,7 +19,7 @@ import { BackButton } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { isoDate } from '../lib/date'
 import { mealForNow } from '../lib/meals'
-import { entryBody, foodPlateItem, plateKcal, plateName, plateQtyLabel, type PlateItem } from '../lib/plate'
+import { entryBody, foodPlateItem, plateKcal, plateName, type PlateItem } from '../lib/plate'
 import type { DayData, Entry, FoodDetail, Meal, RecipeDetail, RecipeSummary } from '../lib/types'
 import { useModules } from '../lib/modules'
 import { duration, type FastingData } from '../lib/fasting'
@@ -67,6 +68,17 @@ export function AddFoodPage() {
   // Toque num item do prato: reabre a ficha para trocar a quantidade
   const [replacing, setReplacing] = useState<string | null>(null)
   const bottomInset = useBottomInset()
+  const typing = bottomInset > 120 // teclado aberto: a barra do prato sai do caminho
+  // Encerrar a busca (foi para o prato) ou começar uma ("Adicionar mais alimentos")
+  const [searchReset, setSearchReset] = useState(0)
+  const [searchFocus, setSearchFocus] = useState(0)
+  // A barra confirma o que acabou de entrar
+  const [justAdded, setJustAdded] = useState<string | null>(null)
+  useEffect(() => {
+    if (!justAdded) return
+    const id = window.setTimeout(() => setJustAdded(null), 2500)
+    return () => window.clearTimeout(id)
+  }, [justAdded])
   const mealName = meals.find((m) => m.id === mealId)?.name ?? 'Refeição'
 
   // Fileira de refeições: centraliza a escolhida (só rola a fileira, não a página)
@@ -89,6 +101,9 @@ export function AddFoodPage() {
   useEffect(() => {
     loadDay()
   }, [loadDay, refreshKey])
+  useEffect(() => {
+    if (searching) window.scrollTo(0, 0)
+  }, [searching])
   const dayMeal = day?.meals.find((m) => m.id === mealId)
 
   const goHome = () => navigate(`/${date === isoDate() ? '' : `?data=${date}`}`, { replace: true })
@@ -105,6 +120,12 @@ export function AddFoodPage() {
       next.splice(at === -1 ? next.length : at, 0, item)
       return next
     })
+    if (replacing) setPlateOpen(true) // veio do prato: volta para ele
+    else {
+      setJustAdded(plateName(item))
+      setSearchReset((k) => k + 1)
+      window.scrollTo(0, 0)
+    }
     setReplacing(null)
   }
 
@@ -137,8 +158,31 @@ export function AddFoodPage() {
 
   const editPlateItem = (i: PlateItem) => {
     setReplacing(i.key)
+    setPlateOpen(false)
     if (i.kind === 'food') setTarget({ id: i.food.id })
     else setRecipe(i.recipe)
+  }
+
+  // Fechou a ficha sem mudar nada: se veio do prato, volta para ele
+  const closeDetail = () => {
+    setTarget(null)
+    setRecipe(null)
+    if (replacing) setPlateOpen(true)
+    setReplacing(null)
+  }
+  const replacingItem = plate.find((i) => i.key === replacing)
+
+  const openPlate = () => {
+    ;(document.activeElement as HTMLElement | null)?.blur() // fecha o teclado antes
+    setPlateOpen(true)
+  }
+
+  // Tirar e limpar são na hora, com Desfazer
+  const removeItems = (gone: PlateItem[]) => {
+    const before = plate
+    setPlate((l) => l.filter((x) => !gone.includes(x)))
+    if (gone.length === before.length) setPlateOpen(false)
+    toast({ text: gone.length === 1 ? `${plateName(gone[0])} saiu do prato` : 'Prato limpo', action: { label: 'Desfazer', run: () => setPlate(before) } })
   }
 
   const plateFoods = plate.length // tudo do prato entra na refeição completa
@@ -258,8 +302,6 @@ export function AddFoodPage() {
     [date, mealId, navigate, toast],
   )
 
-  const onQueryChange = useCallback((q: string) => setSearching(q.length > 0), [])
-
   const leave = async () => {
     if (plate.length && !(await ask({ title: 'Sair sem registrar?', text: 'O que está no prato não será registrado.', confirmLabel: 'Sair sem registrar', cancelLabel: 'Continuar aqui', danger: true }))) return
     navigate(-1)
@@ -267,13 +309,13 @@ export function AddFoodPage() {
 
   return (
     <div className={`safe-top mx-auto flex min-h-full max-w-lg flex-col px-5 pt-4 ${plate.length ? 'pb-36' : 'pb-8'}`}>
-      <header className="mb-3 flex items-center gap-3">
+      {!searching && <header className="mb-3 flex items-center gap-3">
         <BackButton onClick={leave} />
         <h1 className="text-xl font-bold">Registrar refeição</h1>
-      </header>
+      </header>}
 
       {/* Em qual refeição: todas à vista, a atual destacada (a do horário já vem escolhida) */}
-      <div ref={mealChips} className="relative -mx-5 mb-3 overflow-x-auto px-5 [scrollbar-width:none]" role="radiogroup" aria-label="Refeição">
+      <div ref={mealChips} hidden={searching} className="relative -mx-5 mb-3 overflow-x-auto px-5 [scrollbar-width:none]" role="radiogroup" aria-label="Refeição">
         <div className="flex gap-2">
           {meals.length === 0 && [0, 1, 2].map((i) => <span key={i} className="h-10 w-28 shrink-0 animate-pulse rounded-full bg-soft" />)}
           {meals.filter((m) => m.active || m.id === mealId).map((m) => {
@@ -310,7 +352,7 @@ export function AddFoodPage() {
       )}
 
       {/* A IA monta o prato pela foto */}
-      {!searching && mealId > 0 && <PlatePhoto autoOpen={params.get('foto') === '1'} onUse={usePhoto} />}
+      {mealId > 0 && <div hidden={searching}><PlatePhoto autoOpen={params.get('foto') === '1'} onUse={usePhoto} /></div>}
 
       {mealId === 0 && <div className="h-40 animate-pulse rounded-[var(--radius-card)] bg-soft" />}
       {mealId > 0 && <FoodSearch
@@ -327,17 +369,17 @@ export function AddFoodPage() {
           setRecipe(r)
         }}
         onScan={() => setScanning(true)}
-        onQueryChange={onQueryChange}
+        onSearchMode={setSearching}
+        resetKey={searchReset}
+        focusKey={searchFocus}
         onCreateFood={(q) => navigate(`/alimentos/novo?${new URLSearchParams({ data: date, refeicao: String(mealId), ...(q ? { nome: q } : {}) })}`)}
       />}
 
       <FoodSheet
         target={target}
         confirmLabel={replacing ? 'Atualizar no prato' : 'Usar no prato'}
-        onClose={() => {
-          setTarget(null)
-          setReplacing(null)
-        }}
+        initial={replacingItem?.kind === 'food' ? { quantity: replacingItem.quantity, portionId: replacingItem.portion_id } : null}
+        onClose={closeDetail}
         onConfirm={useFood}
         onNotFound={onNotFound}
         onFavoriteChange={() => setRefreshKey((k) => k + 1)}
@@ -345,19 +387,35 @@ export function AddFoodPage() {
       <RecipeSheet
         recipe={recipe}
         confirmLabel={replacing ? 'Atualizar no prato' : 'Usar no prato'}
-        onClose={() => {
-          setRecipe(null)
-          setReplacing(null)
-        }}
+        initialServings={replacingItem?.kind === 'recipe' ? replacingItem.servings : null}
+        onClose={closeDetail}
         onConfirm={useRecipe}
         onEdit={(id) => navigate(`/receitas/${id}`)}
       />
       <EntrySheet entry={editing} meals={day?.meals ?? []} onClose={() => setEditing(null)} onChanged={() => setRefreshKey((k) => k + 1)} />
       <BarcodeScanner open={scanning} onClose={() => setScanning(false)} onDetected={onDetected} />
 
-      {/* Prato: barra de baixo; toque no resumo para ver (e ajustar) tudo que vai entrar */}
+      <PlateSheet
+        open={plateOpen}
+        onClose={() => setPlateOpen(false)}
+        items={plate}
+        mealName={mealName}
+        saveAsRecipe={saveAsRecipe}
+        onSaveAsRecipe={setSaveAsRecipe}
+        onEdit={editPlateItem}
+        onRemove={(i) => removeItems([i])}
+        onClear={() => removeItems(plate)}
+        onAddMore={() => {
+          setPlateOpen(false)
+          setSearchFocus((k) => k + 1)
+        }}
+        onRegister={registerPlate}
+        registering={registering}
+      />
+
+      {/* Barra do prato: some enquanto o teclado está aberto; tocar no resumo abre a folha */}
       <AnimatePresence>
-        {plate.length > 0 && (
+        {plate.length > 0 && !typing && (
           <motion.div
             key="plate"
             initial={{ y: 100 }}
@@ -367,84 +425,19 @@ export function AddFoodPage() {
             style={{ bottom: bottomInset }}
             className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 shadow-[0_-8px_30px_-12px_rgba(0,0,0,0.35)] backdrop-blur-lg"
           >
-            <div className="mx-auto max-w-lg">
-              <AnimatePresence initial={false}>
-                {plateOpen && (
-                  <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
-                    <div className="max-h-[50dvh] overflow-y-auto overscroll-contain border-b border-line px-5 pt-5 pb-4">
-                      <div className="mb-2 flex items-center justify-between">
-                        <p className="text-xs font-bold tracking-wider text-muted uppercase">No prato do {mealName.toLowerCase()}</p>
-                        <button
-                          onClick={() => {
-                            setPlate([])
-                            setPlateOpen(false)
-                          }}
-                          className="h-9 rounded-xl bg-soft px-3 text-sm font-semibold text-link active:scale-95"
-                        >
-                          Limpar prato
-                        </button>
-                      </div>
-                      <ul className="divide-y divide-line">
-                        {plate.map((i) => (
-                          <li key={i.key} className="flex items-center gap-2">
-                            <button onClick={() => editPlateItem(i)} className="flex min-w-0 flex-1 items-center justify-between gap-3 py-3 text-left">
-                              <span className="min-w-0">
-                                <span className="block truncate text-sm font-semibold">{plateName(i)}</span>
-                                <span className="block truncate text-xs text-muted">{plateQtyLabel(i)} · toque para ajustar</span>
-                              </span>
-                              <span className="shrink-0 text-sm font-bold text-link">{fmtKcal(plateKcal(i))} kcal</span>
-                            </button>
-                            <button
-                              onClick={() => setPlate((l) => l.filter((x) => x.key !== i.key))}
-                              aria-label={`Tirar ${plateName(i)} do prato`}
-                              className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted active:bg-soft"
-                            >
-                              <X className="size-5" />
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                      {/* Também guardar como refeição completa (o nome é pedido ao registrar) */}
-                      {plateFoods > 0 && (
-                        <div className="mt-3 flex items-center justify-between gap-4 rounded-2xl bg-soft/70 px-4 py-3.5">
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold">Salvar como refeição completa</p>
-                            <p className="mt-0.5 text-xs text-muted">
-                              Repita tudo com um toque depois
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={saveAsRecipe}
-                            aria-label="Salvar como refeição completa"
-                            onClick={() => setSaveAsRecipe((v) => !v)}
-                            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${saveAsRecipe ? 'bg-primary' : 'bg-line'}`}
-                          >
-                            <motion.span layout transition={{ type: 'spring', stiffness: 600, damping: 35 }} className={`absolute top-1 size-5 rounded-full bg-white shadow ${saveAsRecipe ? 'right-1' : 'left-1'}`} />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-              <div className="flex items-center gap-3 px-5 py-3">
-                <button onClick={() => setPlateOpen((o) => !o)} aria-expanded={plateOpen} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                  <motion.span animate={{ rotate: plateOpen ? 180 : 0 }} className="flex size-8 shrink-0 items-center justify-center rounded-full bg-soft text-link">
-                    <ChevronUp className="size-5" />
-                  </motion.span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold">
-                      {plate.length} {plate.length === 1 ? 'item' : 'itens'} · {fmtKcal(plateKcalTotal)} kcal
-                    </span>
-                    <span className="block truncate text-xs text-muted">{saveAsRecipe && plateFoods > 0 ? 'E salva como refeição completa' : plateOpen ? 'Toque para recolher' : 'Toque para ver o prato'}</span>
-                  </span>
-                </button>
-                <button onClick={registerPlate} disabled={registering} className="h-11 shrink-0 rounded-xl bg-primary px-5 font-semibold text-white active:scale-95 disabled:opacity-60">
-                  {registering ? 'Registrando…' : 'Registrar'}
-                </button>
-              </div>
+            <div className="mx-auto flex max-w-lg items-center gap-3 px-5 py-3">
+              <button onClick={openPlate} aria-haspopup="dialog" aria-label={`Ver o prato: ${plate.length} ${plate.length === 1 ? 'item' : 'itens'}, ${fmtKcal(plateKcalTotal)} kcal`} className="flex min-w-0 flex-1 items-center gap-3 text-left active:opacity-70">
+                <motion.span key={plate.length} initial={{ scale: 1.35 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 15 }} className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/15 font-extrabold text-link">
+                  {plate.length}
+                </motion.span>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1 font-bold">{fmtKcal(plateKcalTotal)} kcal <ChevronUp className="size-4 text-muted" /></span>
+                  <span className={`block truncate text-xs ${justAdded ? 'font-semibold text-fiber' : 'text-muted'}`} role="status">{justAdded ? `+ ${justAdded}` : 'Ver o prato'}</span>
+                </span>
+              </button>
+              <button onClick={registerPlate} disabled={registering} className="h-11 shrink-0 rounded-xl bg-primary px-5 font-semibold text-white active:scale-95 disabled:opacity-60">
+                {registering ? 'Registrando…' : 'Registrar'}
+              </button>
             </div>
           </motion.div>
         )}

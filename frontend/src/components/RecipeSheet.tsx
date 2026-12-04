@@ -22,13 +22,15 @@ interface Props {
   onEdit: (id: number) => void
   /** Texto do botão (padrão "Adicionar") */
   confirmLabel?: string
+  /** Porções já escolhidas (ajustar um item do prato) */
+  initialServings?: number | null
 }
 
 /**
  * Adicionar refeição completa ao dia: escolhe porções e, se quiser, ajusta os ingredientes
  * só para este registro (a refeição completa original não muda).
  */
-export function RecipeSheet({ recipe, onClose, onConfirm, onEdit, confirmLabel = 'Adicionar' }: Props) {
+export function RecipeSheet({ recipe, onClose, onConfirm, onEdit, confirmLabel = 'Adicionar', initialServings }: Props) {
   const [detail, setDetail] = useState<RecipeDetail | null>(null)
   const [items, setItems] = useState<RecipeItem[]>([])
   const [adjusting, setAdjusting] = useState(false)
@@ -40,7 +42,7 @@ export function RecipeSheet({ recipe, onClose, onConfirm, onEdit, confirmLabel =
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    setValue({ quantity: '1', portionId: -1 })
+    setValue({ quantity: String(initialServings ?? 1).replace('.', ','), portionId: -1 })
     setError(null)
     setAdjusting(false)
     setChanged(false)
@@ -50,6 +52,7 @@ export function RecipeSheet({ recipe, onClose, onConfirm, onEdit, confirmLabel =
       setDetail(r.recipe)
       setItems(r.recipe.items)
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipe])
 
   const update = (fn: (l: RecipeItem[]) => RecipeItem[]) => {

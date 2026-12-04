@@ -50,3 +50,15 @@ export const entryBody = (i: PlateItem) =>
   i.kind === 'food'
     ? { food_id: i.food.id, quantity: i.quantity, portion_id: i.portion_id }
     : { recipe_id: i.recipe.id, quantity: i.servings, ...(i.items ? { items: i.items } : {}) }
+
+/** Carboidratos, proteínas e gorduras do prato inteiro (g) */
+export function plateMacros(items: PlateItem[]) {
+  const total = { carbs: 0, protein: 0, fat: 0 }
+  for (const i of items) {
+    for (const k of ['carbs', 'protein', 'fat'] as const) {
+      if (i.kind === 'recipe') total[k] += i.recipe.per_serving[k] * i.servings
+      else total[k] += (i.food[k] / i.food.base_qty) * i.quantity * (i.food.portions.find((p) => p.id === i.portion_id)?.qty ?? 1)
+    }
+  }
+  return total
+}

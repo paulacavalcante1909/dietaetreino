@@ -6,7 +6,7 @@ import { fmtKcal } from './Ring'
 import { Sheet } from './Sheet'
 import { Alert, Button } from './ui'
 import { api, ApiError } from '../lib/api'
-import { baseLabel, num } from '../lib/nutrition'
+import { baseLabel, fmtQty, num } from '../lib/nutrition'
 import type { FoodDetail } from '../lib/types'
 
 /** O que abrir: alimento do banco (id) ou produto por código de barras (ean). */
@@ -15,6 +15,8 @@ export type FoodTarget = { id: number } | { ean: string; name?: string }
 interface Props {
   target: FoodTarget | null
   confirmLabel: string
+  /** Quantidade já escolhida (ajustar um item do prato) */
+  initial?: { quantity: number; portionId: number | null } | null
   onClose: () => void
   onConfirm: (food: FoodDetail, quantity: number, portionId: number | null) => Promise<void>
   /** Código não encontrado na Open Food Facts. */
@@ -23,7 +25,7 @@ interface Props {
 }
 
 /** Detalhe do alimento + escolha de quantidade. Usado no diário e no editor de receitas. */
-export function FoodSheet({ target, confirmLabel, onClose, onConfirm, onNotFound, onFavoriteChange }: Props) {
+export function FoodSheet({ target, confirmLabel, initial, onClose, onConfirm, onNotFound, onFavoriteChange }: Props) {
   const navigate = useNavigate()
   const [food, setFood] = useState<FoodDetail | null>(null)
   const [value, setValue] = useState<QtyValue>({ quantity: '100', portionId: null })
@@ -38,6 +40,7 @@ export function FoodSheet({ target, confirmLabel, onClose, onConfirm, onNotFound
     api<{ food: FoodDetail }>(path)
       .then((r) => {
         setFood(r.food)
+        if (initial) return setValue({ quantity: fmtQty(initial.quantity).replace('.', ''), portionId: initial.portionId })
         // Porção caseira como padrão quando existir (mais rápido de registrar)
         const p = r.food.portions[0]
         setValue(p ? { quantity: '1', portionId: p.id } : { quantity: String(r.food.base_qty), portionId: null })
@@ -46,6 +49,7 @@ export function FoodSheet({ target, confirmLabel, onClose, onConfirm, onNotFound
         if (e.status === 404 && 'ean' in target && onNotFound) onNotFound(target.ean, target.name)
         else setError(e)
       })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, onNotFound])
 
   const toggleFavorite = async () => {

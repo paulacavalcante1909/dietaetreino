@@ -1,6 +1,6 @@
-import { ChevronRight, Plus, Star } from 'lucide-react'
+import { ChevronRight, Plus, Star, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useToast } from './Toast'
 import { fmtKcal } from './Ring'
@@ -18,7 +18,12 @@ interface Props {
   onPickFood: (t: FoodTarget) => void
   onPickRecipe?: (r: RecipeSummary) => void
   onScan: () => void
-  onQueryChange?: (q: string) => void
+  /** Entrou/saiu do modo de busca (campo no topo com Cancelar): a tela esconde o resto */
+  onSearchMode?: (on: boolean) => void
+  /** Incrementar para encerrar a busca (ex.: o alimento foi para o prato) */
+  resetKey?: number
+  /** Incrementar, dentro de um toque, para começar a buscar */
+  focusKey?: number
   /** Nada encontrado na busca: cadastrar o alimento (recebe o que foi digitado). */
   onCreateFood?: (query: string) => void
   /** Incrementar para recarregar as listas (ex.: após registrar). */
@@ -49,7 +54,7 @@ interface Sections {
  * - Refeições completas: as usadas mais recentemente primeiro, com busca e o botão de criar.
  * Tocar num item abre a ficha (quantidade e medida).
  */
-export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, onQueryChange, onCreateFood, refreshKey = 0, mealId, mealName }: Props) {
+export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, onSearchMode, resetKey = 0, focusKey = 0, onCreateFood, refreshKey = 0, mealId, mealName }: Props) {
   const [tab, setTab] = useState<Tab>('alimentos')
   const [query, setQuery] = useState('')
   const [sections, setSections] = useState<Sections | null>(null)
@@ -62,6 +67,27 @@ export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, onQu
   const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
   const q = query.trim()
+
+  // Modo de busca: campo no topo com "Cancelar", só os resultados embaixo
+  const [focused, setFocused] = useState(false)
+  const mode = focused || query.length > 0
+  const blurTimer = useRef<number>(undefined)
+  useEffect(() => {
+    onSearchMode?.(mode)
+  }, [mode, onSearchMode])
+  const endSearch = () => {
+    window.clearTimeout(blurTimer.current)
+    setQuery('')
+    setFocused(false)
+    input.current?.blur()
+  }
+  useEffect(() => {
+    if (resetKey) endSearch()
+  }, [resetKey])
+  useLayoutEffect(() => {
+    if (focusKey) input.current?.focus()
+  }, [focusKey])
+  useEffect(() => () => window.clearTimeout(blurTimer.current), [])
 
   // Alimentos sem busca: recentes desta refeição, favoritos e os criados pela usuária
   useEffect(() => {
@@ -89,7 +115,6 @@ export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, onQu
 
   // Alimentos com busca: base toda (inclui os criados por ela) + produtos de marca
   useEffect(() => {
-    onQueryChange?.(q)
     if (tab !== 'alimentos' || q.length < 2) {
       setResults(null)
       setOff(null)
@@ -116,7 +141,7 @@ export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, onQu
       clearTimeout(local)
       clearTimeout(remote)
     }
-  }, [q, tab, onQueryChange])
+  }, [q, tab])
 
   // Favoritar direto na lista (otimista); desfazer pelo aviso
   const toggleFavorite = async (f: FoodLite) => {
@@ -151,7 +176,7 @@ export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, onQu
 
   return (
     <div>
-      {withRecipes && (
+      {withRecipes && !mode && (
         <div className="mb-3 flex justify-center gap-8 border-b border-line px-1" role="tablist" aria-label="O que registrar">
           {/* Abas em texto com sublinhado: mais leves que pílulas (a busca é o destaque) */}
           {([['alimentos', 'Alimentos'], ['refeicoes', 'Refeições completas']] as const).map(([k, l]) => (
@@ -163,33 +188,70 @@ export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, onQu
         </div>
       )}
 
-      <div className="mb-4 flex gap-2">
-        <div className="relative flex-1">
+      {/* Na busca, o campo fica preso no topo: sempre dá para ver o que está digitando e sair */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          input.current?.blur() // "Buscar" no teclado: fecha o teclado e mostra os resultados
+        }}
+        className={`mb-4 flex items-center gap-2 ${mode ? 'sticky top-[env(safe-area-inset-top)] z-20 -mx-5 bg-bg px-5 py-2 before:absolute before:inset-x-0 before:bottom-full before:h-16 before:bg-bg' : ''}`}
+      >
+        <div className="relative min-w-0 flex-1">
           <input
             ref={input}
             type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCorrect="off"
             placeholder={tab === 'alimentos' ? 'Buscar alimento ou produto' : 'Buscar refeição completa'}
             aria-label={tab === 'alimentos' ? 'Buscar alimento ou produto' : 'Buscar refeição completa'}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="h-12 w-full rounded-2xl border border-line bg-surface pr-4 pl-11 outline-none focus:border-orchid focus:ring-4 focus:ring-orchid/15"
+            onFocus={() => {
+              window.clearTimeout(blurTimer.current)
+              setFocused(true)
+            }}
+            // Espera o toque terminar: a lista não muda de lugar debaixo do dedo
+            onBlur={() => (blurTimer.current = window.setTimeout(() => setFocused(false), 250))}
+            className={`h-12 w-full rounded-2xl border border-line bg-surface pl-11 outline-none focus:border-orchid focus:ring-4 focus:ring-orchid/15 [&::-webkit-search-cancel-button]:hidden ${query ? 'pr-12' : 'pr-4'}`}
           />
-          <svg className="absolute top-3.5 left-4 size-5 text-muted" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+          <svg className="pointer-events-none absolute top-3.5 left-4 size-5 text-muted" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" strokeLinecap="round" />
           </svg>
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('')
+                input.current?.focus()
+              }}
+              aria-label="Limpar a busca"
+              className="absolute top-1 right-1 flex size-10 items-center justify-center text-muted"
+            >
+              <span className="flex size-6 items-center justify-center rounded-full bg-soft"><X className="size-3.5" strokeWidth={3} /></span>
+            </button>
+          )}
         </div>
-        {tab === 'alimentos' && (
-          <button onClick={onScan} aria-label="Ler código de barras" className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-white shadow-md transition-transform active:scale-90">
-            <svg className="size-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" viewBox="0 0 24 24">
-              <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8" />
-            </svg>
+        {mode ? (
+          <button type="button" onClick={endSearch} className="h-12 shrink-0 px-1 font-semibold text-link active:opacity-60">
+            Cancelar
           </button>
+        ) : (
+          tab === 'alimentos' && (
+            <button type="button" onClick={onScan} aria-label="Ler código de barras" className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-white shadow-md transition-transform active:scale-90">
+              <svg className="size-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" viewBox="0 0 24 24">
+                <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8" />
+              </svg>
+            </button>
+          )
         )}
-      </div>
+      </form>
 
       {error && <Alert>{error}</Alert>}
 
+      {/* Rolar os resultados fecha o teclado */}
+      <div onTouchMove={() => document.activeElement === input.current && input.current?.blur()}>
       <AnimatePresence mode="wait">
         <motion.div key={tab} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
           {tab === 'refeicoes' ? (
@@ -223,7 +285,7 @@ export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, onQu
                       <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] bg-surface shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)]">
                         {off.slice(0, 15).map((p) => (
                           <li key={p.code}>
-                            <button onClick={() => onPickFood({ ean: p.code, name: p.name })} className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-soft">
+                            <button onClick={() => (input.current?.blur(), onPickFood({ ean: p.code, name: p.name }))} className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-soft">
                               <div className="min-w-0">
                                 <p className="truncate text-sm font-medium">{p.name}</p>
                                 <p className="truncate text-xs text-muted">{p.brand ?? 'Sem marca'}</p>
@@ -275,6 +337,7 @@ export function FoodSearch({ withRecipes, onPickFood, onPickRecipe, onScan, onQu
           )}
         </motion.div>
       </AnimatePresence>
+      </div>
     </div>
   )
 }
