@@ -1,3 +1,4 @@
+import { openPhotoPicker } from './PhotoPicker'
 import { motion } from 'framer-motion'
 import { Check, ChevronLeft, ChevronRight, Dumbbell, History, Pencil, Play, Plus, Star } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -70,7 +71,7 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
   const pendingForm = useRef<Activity | null>(null)
   const chooseActivity = (a: Activity) => {
     pendingForm.current = a
-    photoInput.current?.click()
+    openPhotoPicker(photoInput.current)
   }
   const onActivityPhoto = async (file: File | undefined) => {
     if (photoInput.current) photoInput.current.value = ''
@@ -291,7 +292,7 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
           </>
         )}
 
-        <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => onActivityPhoto(e.target.files?.[0])} />
+        <input ref={photoInput} type="file" accept="image/*" data-facing="user" hidden onChange={(e) => onActivityPhoto(e.target.files?.[0])} />
         {tab === 'done' && form && <QuickLog activity={form} initialPhoto={formPhoto} last={recent?.find((r) => r.key === form.key) ?? null} onBack={closeForm} onDone={registered} onEdit={form.kind === 'workout' ? () => editWorkout(form) : undefined} />}
 
         {!form && (

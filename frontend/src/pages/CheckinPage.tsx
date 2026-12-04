@@ -1,3 +1,4 @@
+import { openPickerNow } from '../components/PhotoPicker'
 import { useBottomInset } from '../lib/viewport'
 import { Camera, Flame, X } from 'lucide-react'
 import { enqueue, flush, isOffline, newRef } from '../lib/outbox'
@@ -8,7 +9,7 @@ import { notifyChanged } from '../components/Layout'
 import { useToast } from '../components/Toast'
 import { Alert, BackButton, Button, Mascot, Spinner } from '../components/ui'
 import { api, ApiError, apiUpload } from '../lib/api'
-import { GroupPostChips, openPickerNow, useGroupPost } from '../components/GroupPost'
+import { GroupPostChips, useGroupPost } from '../components/GroupPost'
 import { compressImage } from '../lib/image'
 import type { Exercise, Workout, WorkoutSessionData } from '../lib/types'
 import { ExerciseImage } from '../components/ExerciseImage'
@@ -366,7 +367,7 @@ export function CheckinPage() {
           </AnimatePresence>
           {/* capture abre direto a câmera no celular; o segundo input abre a galeria */}
           <input ref={camera} type="file" accept="image/*" capture="user" hidden onChange={(e) => onFile(e.target.files?.[0])} />
-          <input ref={gallery} type="file" accept="image/*" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+          <input ref={gallery} type="file" accept="image/*" data-facing="user" hidden onChange={(e) => onFile(e.target.files?.[0])} />
         </div>
 
         <GroupPostChips state={groupPost} />

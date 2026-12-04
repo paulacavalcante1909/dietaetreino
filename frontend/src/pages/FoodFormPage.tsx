@@ -1,3 +1,4 @@
+import { openPhotoPicker } from '../components/PhotoPicker'
 import { ask } from '../components/Dialog'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, Sparkles } from 'lucide-react'
@@ -174,14 +175,14 @@ export function FoodFormPage() {
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-semibold">Confira com o rótulo</p>
             </div>
-            <button type="button" onClick={() => photoInput.current?.click()} disabled={reading} className="shrink-0 text-sm font-semibold text-link">
+            <button type="button" onClick={() => openPhotoPicker(photoInput.current)} disabled={reading} className="shrink-0 text-sm font-semibold text-link">
               {reading ? 'Lendo…' : 'Ler de novo'}
             </button>
           </div>
         ) : (
           <button
             type="button"
-            onClick={() => photoInput.current?.click()}
+            onClick={() => openPhotoPicker(photoInput.current)}
             disabled={reading}
             className="flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-line px-4 py-3.5 text-left active:bg-soft disabled:opacity-70"
           >

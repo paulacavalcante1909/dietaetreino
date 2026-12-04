@@ -1,3 +1,4 @@
+import { openPhotoPicker } from '../components/PhotoPicker'
 import { motion } from 'framer-motion'
 import { Camera, Check, ChevronRight, FileText, Replace, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -166,7 +167,7 @@ export function ImportWorkoutPage() {
             </div>
           )}
           {pages.length < MAX_FILES && (
-            <button onClick={() => input.current?.click()} disabled={reading} className="flex w-full items-center gap-3 rounded-[var(--radius-card)] border-2 border-dashed border-primary/50 p-4 text-left active:bg-soft disabled:opacity-50">
+            <button onClick={() => openPhotoPicker(input.current)} disabled={reading} className="flex w-full items-center gap-3 rounded-[var(--radius-card)] border-2 border-dashed border-primary/50 p-4 text-left active:bg-soft disabled:opacity-50">
               <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-white"><Camera className="size-6" /></span>
               <span>
                 <span className="block font-bold">{pages.length ? 'Adicionar outra página' : 'Foto ou PDF da ficha'}</span>

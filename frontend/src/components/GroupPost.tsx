@@ -1,3 +1,4 @@
+import { openPhotoPicker, openPickerNow } from './PhotoPicker'
 import { Camera, Check, Users } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
@@ -90,20 +91,6 @@ export function GroupPostChips({ state, className = '' }: { state: GroupPostStat
 }
 
 /**
- * Abre o seletor de foto do celular (câmera ou galeria) sem um toque novo: só funciona logo depois
- * de um toque da pessoa (o navegador exige). Se não der, fica o botão.
- */
-export function openPickerNow(input: HTMLInputElement | null) {
-  const activation = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation
-  if (!input || activation?.isActive === false) return
-  try {
-    input.click()
-  } catch {
-    /* sem permissão para abrir sozinho: a pessoa toca no botão */
-  }
-}
-
-/**
  * Foto do treino — obrigatória em todo treino. Sem `capture`: o celular oferece câmera ou galeria.
  * `autoOpen`: abre o seletor assim que aparece (registro e fim do treino).
  */
@@ -129,15 +116,15 @@ export function WorkoutPhotoField({ photo, onChange, autoOpen = false }: { photo
   }
   return (
     <>
-      <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
+      <input ref={input} type="file" accept="image/*" data-facing="user" className="hidden" onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
       {preview ? (
         <div className="flex items-center gap-3 rounded-2xl bg-soft p-2 pr-3">
           <img src={preview} alt="Foto do treino" className="size-12 shrink-0 rounded-xl object-cover" />
           <span className="min-w-0 flex-1 text-sm font-semibold">Foto do treino</span>
-          <button type="button" onClick={() => input.current?.click()} className="text-sm font-semibold text-link">Trocar</button>
+          <button type="button" onClick={() => openPhotoPicker(input.current)} className="text-sm font-semibold text-link">Trocar</button>
         </div>
       ) : (
-        <button type="button" onClick={() => input.current?.click()} className="flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-primary/50 p-3 text-left active:bg-soft">
+        <button type="button" onClick={() => openPhotoPicker(input.current)} className="flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-primary/50 p-3 text-left active:bg-soft">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-link"><Camera className="size-6" /></span>
           <span className="min-w-0">
             <span className="block font-semibold">Foto do treino</span>

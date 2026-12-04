@@ -1,3 +1,4 @@
+import { openPhotoPicker } from './PhotoPicker'
 import { ask } from './Dialog'
 import { Camera } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -57,7 +58,7 @@ export function AvatarEditor() {
 
   return (
     <div className="flex items-center gap-4">
-      <button onClick={() => input.current?.click()} disabled={busy} aria-label={user?.avatar_url ? 'Trocar foto de perfil' : 'Adicionar foto de perfil'} className="relative shrink-0 active:scale-95 disabled:opacity-60">
+      <button onClick={() => openPhotoPicker(input.current)} disabled={busy} aria-label={user?.avatar_url ? 'Trocar foto de perfil' : 'Adicionar foto de perfil'} className="relative shrink-0 active:scale-95 disabled:opacity-60">
         <Avatar size={72} />
         <span className="absolute -right-0.5 -bottom-0.5 flex size-7 items-center justify-center rounded-full bg-primary text-white ring-2 ring-bg">
           <Camera className="size-4" />
@@ -67,11 +68,11 @@ export function AvatarEditor() {
         <p className="truncate text-lg font-bold">{user?.name}</p>
         <p className="truncate text-sm text-muted">{user?.email}</p>
         <div className="mt-1 flex gap-3 text-sm font-semibold">
-          <button onClick={() => input.current?.click()} disabled={busy} className="text-link">{busy ? 'Enviando…' : user?.avatar_url ? 'Trocar foto' : 'Adicionar foto'}</button>
+          <button onClick={() => openPhotoPicker(input.current)} disabled={busy} className="text-link">{busy ? 'Enviando…' : user?.avatar_url ? 'Trocar foto' : 'Adicionar foto'}</button>
           {user?.avatar_url && <button onClick={remove} className="text-muted">Remover</button>}
         </div>
       </div>
-      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
+      <input ref={input} type="file" accept="image/*" data-facing="user" hidden onChange={(e) => upload(e.target.files?.[0])} />
     </div>
   )
 }

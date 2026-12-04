@@ -1,3 +1,4 @@
+import { openPhotoPicker, openPickerNow } from './PhotoPicker'
 import { motion } from 'framer-motion'
 import { Camera, Check, RefreshCw, Sparkles, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -6,7 +7,6 @@ import { api, ApiError, apiUpload } from '../lib/api'
 import { compressImage } from '../lib/image'
 import { foodPlateItem, type PlateItem } from '../lib/plate'
 import type { FoodDetail } from '../lib/types'
-import { openPickerNow } from './GroupPost'
 import { fmtKcal } from './Ring'
 import { Sheet } from './Sheet'
 import { useToast } from './Toast'
@@ -122,7 +122,7 @@ export function PlatePhoto({ autoOpen = false, onUse, onRegister }: { autoOpen?:
   return (
     <>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
-      <button type="button" onClick={() => input.current?.click()} className="mb-4 flex w-full items-center gap-3 rounded-[var(--radius-card)] bg-primary/10 p-3.5 text-left ring-1 ring-primary/25 active:scale-[0.99]">
+      <button type="button" onClick={() => openPhotoPicker(input.current)} className="mb-4 flex w-full items-center gap-3 rounded-[var(--radius-card)] bg-primary/10 p-3.5 text-left ring-1 ring-primary/25 active:scale-[0.99]">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-white"><Camera className="size-6" /></span>
         <span className="flex items-center gap-1.5 font-bold">Fotografar o prato <Sparkles className="size-4 text-link" /></span>
       </button>
@@ -139,7 +139,7 @@ export function PlatePhoto({ autoOpen = false, onUse, onRegister }: { autoOpen?:
                 </>
               )}
               {!reading && (
-                <button onClick={() => input.current?.click()} className="absolute right-2 bottom-2 rounded-full bg-scrim/60 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur">Outra foto</button>
+                <button onClick={() => openPhotoPicker(input.current)} className="absolute right-2 bottom-2 rounded-full bg-scrim/60 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur">Outra foto</button>
               )}
             </div>
           )}
@@ -149,7 +149,7 @@ export function PlatePhoto({ autoOpen = false, onUse, onRegister }: { autoOpen?:
               <p className="rounded-2xl bg-soft p-4 text-sm" role="alert">{error}</p>
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="ghost" onClick={() => photo && read(photo, note)}><RefreshCw className="size-4" /> Tentar de novo</Button>
-                <Button onClick={() => input.current?.click()}><Camera className="size-5" /> Outra foto</Button>
+                <Button onClick={() => openPhotoPicker(input.current)}><Camera className="size-5" /> Outra foto</Button>
               </div>
             </div>
           )}

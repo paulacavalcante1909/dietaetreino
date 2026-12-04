@@ -5,6 +5,7 @@ import { api } from '../lib/api'
 import { addDays, isoDate, parseIso } from '../lib/date'
 import { paceLabel, paceTone, TONE_COLOR, TONE_TEXT, type Objective, type Tone } from '../lib/objective'
 import { dateBr, kg, verdictLine, type GoalStatus, type WeightGoal } from '../lib/weightGoal'
+import { useModules } from '../lib/modules'
 import { ObjectiveSheet } from './ObjectiveSheet'
 
 interface Trend {
@@ -25,17 +26,21 @@ interface Trend {
 export function TrendCard({ embedded = false }: { embedded?: boolean }) {
   const [t, setT] = useState<Trend | null>(null)
   const [objOpen, setObjOpen] = useState(false)
+  const { has } = useModules()
   useEffect(() => {
     const load = () => api<Trend>('/trend').then(setT).catch(() => {})
     load()
     window.addEventListener('dt:changed', load)
     return () => window.removeEventListener('dt:changed', load)
   }, [])
-  if (!t) return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-surface" />
+  // Na tela inicial o cartão pode não aparecer: não reserva espaço enquanto carrega
+  if (!t) return embedded ? <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-surface" /> : null
 
   const { weight: w, goal, status, balance, objective } = t
   // Dentro da tela de peso, a meta já tem o próprio cartão
   const activeGoal = !embedded && goal && status && (!goal.achieved_at || status.verdict === 'reached') ? goal : null
+  // Na tela inicial, só com meta de peso e, para quem usa Alimentação, com refeição registrada nos últimos 7 dias
+  if (!embedded && (!activeGoal || (has('food') && status!.logged_days === 0))) return null
   const reached = !!activeGoal && status!.verdict === 'reached'
   // Pesar: quando falta pesagem para o ritmo ou a última já tem 3 dias
   const askWeight = !embedded && (w.rate_kg_week === null || !w.last_date || w.last_date <= addDays(isoDate(), -3))

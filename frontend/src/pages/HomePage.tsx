@@ -234,7 +234,7 @@ function DayHome() {
 
               {/* Seu rumo: estou perdendo ou ganhando peso? (depois das refeições) */}
               {today && has('weight') && (
-                <motion.div variants={item}>
+                <motion.div variants={item} className="empty:hidden">
                   <TrendCard />
                 </motion.div>
               )}

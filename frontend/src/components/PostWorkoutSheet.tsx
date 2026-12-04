@@ -1,9 +1,10 @@
+import { openPhotoPicker, openPickerNow } from './PhotoPicker'
 import { Camera, ChevronLeft, ChevronRight, Plus, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError, apiUpload } from '../lib/api'
 import { parseIso } from '../lib/date'
 import { compressImage } from '../lib/image'
-import { GroupPostChips, openPickerNow, useGroupPost } from './GroupPost'
+import { GroupPostChips, useGroupPost } from './GroupPost'
 import { Sheet } from './Sheet'
 import { useToast } from './Toast'
 import { Button } from './ui'
@@ -130,15 +131,15 @@ function PostStep({ session, onBack, onDone }: { session: Postable; onBack: () =
         </span>
       </button>
 
-      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
+      <input ref={input} type="file" accept="image/*" data-facing="user" hidden onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
       {photo ? (
         <div className="flex items-center gap-3 rounded-2xl bg-soft p-2 pr-3">
           <img src={photo} alt="Foto do treino" className="size-14 shrink-0 rounded-xl object-cover" />
           <span className="min-w-0 flex-1 text-sm font-semibold">Foto do treino</span>
-          <button onClick={() => input.current?.click()} className="text-sm font-semibold text-link">Trocar</button>
+          <button onClick={() => openPhotoPicker(input.current)} className="text-sm font-semibold text-link">Trocar</button>
         </div>
       ) : (
-        <button onClick={() => input.current?.click()} disabled={uploading} className="flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-primary/50 p-3 text-left active:bg-soft">
+        <button onClick={() => openPhotoPicker(input.current)} disabled={uploading} className="flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-primary/50 p-3 text-left active:bg-soft">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-link"><Camera className={`size-6 ${uploading ? 'animate-pulse' : ''}`} /></span>
           <span>
             <span className="block font-semibold">{uploading ? 'Enviando foto…' : 'Adicionar foto'}</span>

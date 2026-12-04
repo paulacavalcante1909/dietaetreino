@@ -153,7 +153,7 @@ E uma pergunta: **objetivo** = perder / manter / ganhar peso (ou "só quero me o
 - **Contas que já existem:** tudo ligado (como hoje). Fica salvo na conta, para valer em qualquer aparelho.
 
 ## 6. Decisões (2026-12-02)
-1. **"Seu rumo"** na tela inicial, no lugar dos cartões de meta de peso e de peso. *(Revisto em 2026-12-04: fica depois das refeições, e não no topo.)*
+1. **"Seu rumo"** na tela inicial, no lugar dos cartões de meta de peso e de peso. *(Revisto em 2026-12-04: fica depois das refeições, e não no topo. Só aparece com meta de peso definida e, para quem usa Alimentação, com refeição registrada nos últimos 7 dias.)*
 2. **Gasto real: só sugere** o ajuste da meta (com Desfazer). Nunca ajusta sozinho.
 3. **Objetivo** perder/manter/ganhar: perguntado no primeiro acesso e editável em Ajustes.
 4. **Módulos:** a lista da 5.1. O módulo desligado também some da barra de baixo.

@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { DialogHost } from './components/Dialog'
+import { PhotoPickerHost } from './components/PhotoPicker'
 import { ToastProvider } from './components/Toast'
 import { Spinner } from './components/ui'
 import { AuthProvider, useAuth } from './lib/auth'
@@ -114,6 +115,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
+        <PhotoPickerHost />
         <DialogHost />
       </ToastProvider>
     </AuthProvider>

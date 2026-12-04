@@ -1,3 +1,4 @@
+import { openPhotoPicker } from './PhotoPicker'
 import { useBottomInset } from '../lib/viewport'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, Check, X } from 'lucide-react'
@@ -132,7 +133,7 @@ export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPho
             {/* Foto do treino (obrigatória): trocar aqui; não dá para remover */}
             {onPhoto && (
               <div className="mb-5 flex items-center gap-3 rounded-2xl bg-soft p-2 pr-3">
-                <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && pickPhoto(e.target.files[0])} />
+                <input ref={photoInput} type="file" accept="image/*" data-facing="user" hidden onChange={(e) => e.target.files?.[0] && pickPhoto(e.target.files[0])} />
                 {shownPhoto ? (
                   <img src={shownPhoto} alt="Foto do treino" className="size-16 shrink-0 rounded-xl object-cover" />
                 ) : (
@@ -142,7 +143,7 @@ export function SessionEditor({ session, open, onClose, onSaved, photoUrl, onPho
                   <p className="text-sm font-semibold">Foto do treino</p>
                   {!shownPhoto && <p className="text-xs font-semibold text-coral">Obrigatória · câmera ou galeria</p>}
                 </div>
-                <button onClick={() => photoInput.current?.click()} className="h-10 shrink-0 rounded-xl bg-surface px-3 text-sm font-semibold text-link active:scale-95">
+                <button onClick={() => openPhotoPicker(photoInput.current)} className="h-10 shrink-0 rounded-xl bg-surface px-3 text-sm font-semibold text-link active:scale-95">
                   {shownPhoto ? 'Trocar' : 'Adicionar'}
                 </button>
               </div>
