@@ -1,15 +1,17 @@
 import { api } from './api'
+import { isNative } from './native'
 
 /**
  * Lembretes neste aparelho (Web Push).
  * iPhone: só funciona com o app instalado na Tela de Início (iOS 16.4+).
  */
-export type PushState = 'unsupported' | 'ios-install' | 'denied' | 'off' | 'on'
+export type PushState = 'unsupported' | 'ios-install' | 'native' | 'denied' | 'off' | 'on'
 
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
 const standalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
 
 export async function pushState(): Promise<PushState> {
+  if (isNative()) return 'native' // app de teste: os lembretes chegam pelo site instalado
   if (isIos() && !standalone()) return 'ios-install'
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported'
   if (Notification.permission === 'denied') return 'denied'

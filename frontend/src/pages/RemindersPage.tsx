@@ -115,7 +115,9 @@ export function RemindersPage() {
           </div>
         </div>
         <div className="mt-4">
-          {state === 'ios-install' ? (
+          {state === 'native' ? (
+            <p className="rounded-2xl bg-soft p-3 text-sm">Nesta versão de teste os lembretes não chegam. Eles continuam no app instalado pelo site.</p>
+          ) : state === 'ios-install' ? (
             <p className="rounded-2xl bg-soft p-3 text-sm">
               Toque em <Share className="inline size-4 align-text-bottom" /> <strong>Compartilhar</strong> → <strong>Adicionar à Tela de Início</strong> e abra o app por lá.
             </p>

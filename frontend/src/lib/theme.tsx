@@ -1,3 +1,4 @@
+import { setStatusBarFor } from './native'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 
 /**
@@ -90,6 +91,7 @@ export function applyTheme(id: ThemeId) {
   document.documentElement.dataset.theme = t.id
   setLink('apple-touch-icon', `${t.assets}/apple-touch-icon.png`)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.themeColor)
+  setStatusBarFor(t.themeColor)
 }
 
 interface ThemeState {

@@ -1,3 +1,4 @@
+import { isNative } from './native'
 import { registerSW } from 'virtual:pwa-register'
 
 /**
@@ -11,7 +12,8 @@ import { registerSW } from 'virtual:pwa-register'
 let registration: ServiceWorkerRegistration | undefined
 
 export function setupPwa() {
-  if (!('serviceWorker' in navigator)) return
+  // No app nativo as telas já vêm da versão no ar: sem cache do PWA para não mostrar versão antiga
+  if (isNative() || !('serviceWorker' in navigator)) return
 
   registerSW({
     immediate: true,
@@ -34,6 +36,10 @@ export function setupPwa() {
 
 /** Verificação manual (Ajustes). Retorna true se encontrou versão nova (o app recarrega em seguida). */
 export async function checkForUpdate(): Promise<boolean> {
+  if (isNative()) {
+    location.reload()
+    return true
+  }
   const reg = registration ?? (await navigator.serviceWorker?.getRegistration())
   if (!reg) return false
   await reg.update()

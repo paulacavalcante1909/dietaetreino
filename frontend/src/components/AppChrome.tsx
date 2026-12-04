@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Component, useEffect, useState, type ReactNode } from 'react'
+import { isNative } from '../lib/native'
 import { useTheme } from '../lib/theme'
 import { flush } from '../lib/outbox'
 import { useToast } from './Toast'
@@ -20,6 +21,7 @@ export function InstallBanner() {
   const [hidden, setHidden] = useState(() => !!localStorage.getItem(DISMISS_KEY))
 
   useEffect(() => {
+    if (isNative()) return // já é o app
     const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone
     if (standalone) return
     const onPrompt = (e: Event) => {
