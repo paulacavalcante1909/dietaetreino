@@ -12,10 +12,13 @@ interface Props {
   open: boolean
   onClose: () => void
   onPick: (e: Exercise) => void
+  title?: string
+  /** Categoria que já abre escolhida (ex.: trocar por outro do mesmo músculo) */
+  initialGroup?: string
 }
 
 /** Biblioteca de exercícios em tela cheia: filtro por grupo muscular + busca + criar personalizado. */
-export function ExercisePicker({ open, onClose, onPick }: Props) {
+export function ExercisePicker({ open, onClose, onPick, title = 'Adicionar exercício', initialGroup = '' }: Props) {
   const [groups, setGroups] = useState<Record<string, string>>({})
   const [group, setGroup] = useState<string>('')
   const [q, setQ] = useState('')
@@ -38,6 +41,10 @@ export function ExercisePicker({ open, onClose, onPick }: Props) {
       apply(!on)
     }
   }
+
+  useEffect(() => {
+    if (open) setGroup(initialGroup)
+  }, [open, initialGroup])
 
   useEffect(() => {
     if (!open) return
@@ -64,7 +71,7 @@ export function ExercisePicker({ open, onClose, onPick }: Props) {
           <div className="safe-top mx-auto max-w-lg px-5 pt-4 pb-10">
             <header className="mb-4 flex items-center gap-3">
               <BackButton onClick={onClose} label="Fechar" icon="close" />
-              <h2 className="text-xl font-bold">Adicionar exercício</h2>
+              <h2 className="text-xl font-bold">{title}</h2>
             </header>
 
             <input
@@ -97,7 +104,7 @@ export function ExercisePicker({ open, onClose, onPick }: Props) {
             {!list && <div className="h-64 animate-pulse rounded-2xl bg-soft" />}
             {list && list.length === 0 && (
               <p className="py-8 text-center text-sm text-muted">
-                {group === 'favoritos' ? 'Toque na ☆ de um exercício para ele aparecer aqui e sempre no topo da lista.' : 'Nenhum exercício encontrado.'}
+                {group === 'favoritos' ? 'Toque na ☆ para favoritar.' : 'Nenhum exercício encontrado.'}
               </p>
             )}
             <ul className="space-y-2">

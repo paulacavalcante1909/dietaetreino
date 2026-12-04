@@ -34,6 +34,7 @@ export interface RunState {
   kcalBurned?: number | null // estimativa calculada pelo servidor
   durationSeconds?: number | null // duração salva (inclui cardio feito fora do cronômetro)
   weightEstimated?: boolean
+  notice?: { text: string; undoKey?: string } | null // aviso no descanso (exercício feito, recorde), com desfazer
   timerKey?: string | null // cardio: exercício com cronômetro ativo/pausado
   timerEndsAt?: number | null // cardio: fim do cronômetro em andamento
   timerLeftMs?: number | null // cardio: tempo restante quando pausado
@@ -55,6 +56,15 @@ export function loadRun(): RunState | null {
 
 export function clearRun() {
   localStorage.removeItem(KEY)
+}
+
+/** Próximo exercício a fazer depois da posição `from` (dá a volta na lista); nulo quando tudo está feito */
+export function nextIndex(items: RunItem[], from = -1): number | null {
+  for (let n = 1; n <= items.length; n++) {
+    const i = (from + n) % items.length
+    if (!items[i].done) return i
+  }
+  return null
 }
 
 /** Endereço do treino em andamento (avulso = sem ficha) */

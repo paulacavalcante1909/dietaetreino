@@ -12,8 +12,8 @@ import type { DayData, Workout } from '../lib/types'
 import { letter, suggestedMinutes } from '../lib/workout'
 import { GroupList } from '../pages/GroupsPage'
 import { ExerciseImage } from './ExerciseImage'
-import { ImportWorkoutButton } from './ImportWorkoutButton'
-import { openTrain } from './Layout'
+import { WorkoutOptions } from './NewWorkoutSheet'
+import { openNewWorkout, openTrain } from './Layout'
 import { RemindersPrompt } from './RemindersPrompt'
 import { StoriesRow } from './StoriesRow'
 import { TrendCard } from './TrendCard'
@@ -174,17 +174,14 @@ function NextWorkout({ workouts, trainedToday, isNew }: { workouts: Workout[]; t
     return (
       <>
         {isNew ? (
-          <Hero label="Para começar" title="Escolha sua ficha" badge={<LayoutList className="size-6" />}>
-            <Link to="/treinos/fichas-prontas" className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary font-bold text-white active:scale-[0.98]">
-              <LayoutList className="size-5" /> Ver fichas prontas
-            </Link>
-            <ImportWorkoutButton />
-            <Button variant="ghost" onClick={openTrain}>Treinar sem ficha ou registrar</Button>
+          <Hero label="Para começar" title="Monte sua ficha" badge={<LayoutList className="size-6" />}>
+            <WorkoutOptions />
+            <Button variant="ghost" onClick={openTrain}>Treinar sem ficha</Button>
           </Hero>
         ) : (
           <Hero label={trainedToday ? 'Treino de hoje feito ✓' : 'Hoje'} title={trainedToday ? 'Mandou bem!' : 'Qual é o treino de hoje?'} badge={<Dumbbell className="size-6" />}>
             <Button variant={trainedToday ? 'ghost' : undefined} onClick={openTrain}>{trainedToday ? 'Registrar mais um' : 'Treinar ou registrar'}</Button>
-            <Link to="/treinos/fichas-prontas" className="block text-center text-sm font-semibold text-link">Quer seguir uma ficha? Veja as prontas</Link>
+            <button onClick={() => openNewWorkout()} className="w-full py-1 text-center text-sm font-semibold text-link">Montar minha ficha</button>
           </Hero>
         )}
         {/* Sem ficha: cardio cronometrado a um toque */}

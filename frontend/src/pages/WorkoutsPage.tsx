@@ -1,13 +1,13 @@
 import { Reorder } from 'framer-motion'
 import { HoldToDragItem } from '../components/HoldToDrag'
-import { Calendar, CheckCircle2, ChevronRight, CloudUpload, Flame, LayoutList, Pencil, Play, Plus, Trophy, Zap } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Calendar, CheckCircle2, ChevronRight, CloudUpload, Flame, Images, Pencil, Play, Plus, Trophy, Zap } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Ring } from '../components/Ring'
-import { openTrain } from '../components/Layout'
-import { ImportWorkoutButton } from '../components/ImportWorkoutButton'
+import { openNewWorkout, openTrain } from '../components/Layout'
+import { WorkoutOptions } from '../components/NewWorkoutSheet'
 import { WeeklyGoalSheet } from '../components/WeeklyGoalSheet'
-import { Button, Card, EmptyState } from '../components/ui'
+import { Card, EmptyState } from '../components/ui'
 import { api } from '../lib/api'
 import { isoDate } from '../lib/date'
 import { useOutboxCount } from '../lib/outbox'
@@ -22,7 +22,7 @@ export function WorkoutsPage() {
   const [workouts, setWorkouts] = useState<Workout[] | null>(null)
   const [stats, setStats] = useState<CheckinStats | null>(null)
   const [todayCheckin, setTodayCheckin] = useState<Checkin | null>(null)
-  const [creating, setCreating] = useState(false)
+  const [photos, setPhotos] = useState<string[]>([]) // fotos dos últimos treinos
   const [goalOpen, setGoalOpen] = useState(false)
   const pending = useOutboxCount()
   const [running] = useState(() => {
@@ -43,6 +43,7 @@ export function WorkoutsPage() {
   useEffect(() => {
     api<{ workouts: Workout[] }>('/workouts').then((r) => setWorkouts(r.workouts))
     loadStats()
+    api<{ recent: { photo_url: string | null }[] }>('/stats/training').then((r) => setPhotos(r.recent.flatMap((x) => x.photo_url ?? []).slice(0, 3))).catch(() => {})
   }, [])
 
   // Links antigos (?treinar=1) abrem a folha "Treinar"
@@ -52,12 +53,6 @@ export function WorkoutsPage() {
       openTrain()
     }
   }, [params, setParams])
-
-  // O treino só é criado no servidor ao salvar (ver WorkoutPage, id "novo")
-  const create = () => {
-    setCreating(true)
-    navigate('/treinos/novo')
-  }
 
   const saveOrder = () => workouts && api('/workouts/order', { method: 'PUT', body: { ids: workouts.map((w) => w.id) } }).catch(() => {})
   const weekDone = stats ? Math.min(stats.week_days, stats.weekly_goal) : 0
@@ -106,56 +101,38 @@ export function WorkoutsPage() {
             )}
           </div>
 
-          <div className="flex items-center gap-4">
-            {stats && (
-              <Ring value={weekDone} max={stats.weekly_goal} size={92} stroke={7} color="var(--color-primary)" track="var(--color-soft)">
-                <span className="font-display text-3xl leading-none font-semibold">{stats.week_days}</span>
-                <span className="mt-0.5 text-xs text-muted">de {stats.weekly_goal}</span>
-              </Ring>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-lg leading-snug font-bold">
-                {todayCheckin ? 'Treinou hoje 💪' : stats && stats.week_days >= stats.weekly_goal ? 'Meta batida! 🎉' : 'Bora treinar?'}
-              </p>
-              <p className="truncate text-sm text-muted">
-                {todayCheckin
-                  ? todayCheckin.workout_name
-                  : stats
-                    ? stats.week_days >= stats.weekly_goal
-                      ? 'Tudo que vier agora é bônus'
-                      : `${stats.weekly_goal - stats.week_days === 1 ? 'Falta 1 treino' : `Faltam ${stats.weekly_goal - stats.week_days} treinos`} para a meta`
-                    : ''}
-              </p>
-            </div>
-            {todayCheckin?.photo_url && <img src={todayCheckin.photo_url} alt="Foto do treino de hoje" className="size-14 shrink-0 rounded-2xl object-cover" />}
-          </div>
-
-          {/* Números: o total leva ao histórico (destacado como botão) */}
-          {stats && (
-            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-2xl bg-soft py-2.5">
-                <p className="flex items-center justify-center gap-1 font-display text-lg leading-none font-semibold"><Flame className="size-4 text-coral" />{stats.streak}</p>
-                <p className="mt-1 text-xs text-muted">{stats.streak === 1 ? 'dia seguido' : 'dias seguidos'}</p>
-              </div>
-              <div className="rounded-2xl bg-soft py-2.5">
-                <p className="flex items-center justify-center gap-1 font-display text-lg leading-none font-semibold"><Calendar className="size-4 text-link" />{stats.month_count}</p>
-                <p className="mt-1 text-xs text-muted">no mês</p>
-              </div>
-              {stats.total_count > 0 ? (
-                <Link to="/historico-treinos" aria-label={`Ver os ${stats.total_count} treinos feitos`} className="rounded-2xl bg-primary/10 py-2.5 ring-1 ring-primary/30 transition-colors active:bg-primary/20">
-                  <p className="flex items-center justify-center gap-1 font-display text-lg leading-none font-semibold"><Trophy className="size-4 text-link" />{stats.total_count}</p>
-                  <p className="mt-1 flex items-center justify-center text-xs font-semibold text-link">
-                    ver todos <ChevronRight className="size-3.5" />
-                  </p>
-                </Link>
-              ) : (
-                <div className="rounded-2xl bg-soft py-2.5">
-                  <p className="flex items-center justify-center gap-1 font-display text-lg leading-none font-semibold"><Trophy className="size-4 text-link" />0</p>
-                  <p className="mt-1 text-xs text-muted">no total</p>
-                </div>
+          {/* Tudo aqui (anel, fotos e números) leva aos treinos feitos: a foto é o que o dedo procura */}
+          <Link to="/historico-treinos" aria-label="Ver meus treinos feitos" className="block active:opacity-70">
+            <div className="flex items-center gap-4">
+              {stats && (
+                <Ring value={weekDone} max={stats.weekly_goal} size={92} stroke={7} color="var(--color-primary)" track="var(--color-soft)">
+                  <span className="font-display text-3xl leading-none font-semibold">{stats.week_days}</span>
+                  <span className="mt-0.5 text-xs text-muted">de {stats.weekly_goal}</span>
+                </Ring>
               )}
+              <div className="min-w-0 flex-1">
+                <p className="text-lg leading-snug font-bold">
+                  {todayCheckin ? 'Treinou hoje 💪' : stats && stats.week_days >= stats.weekly_goal ? 'Meta batida! 🎉' : 'Bora treinar?'}
+                </p>
+                <p className="truncate text-sm text-muted">
+                  {todayCheckin
+                    ? todayCheckin.workout_name
+                    : stats && stats.week_days < stats.weekly_goal
+                      ? `${stats.weekly_goal - stats.week_days === 1 ? 'Falta 1 treino' : `Faltam ${stats.weekly_goal - stats.week_days} treinos`}`
+                      : ''}
+                </p>
+              </div>
+              <PhotoPile photos={photos} />
             </div>
-          )}
+
+            {stats && (
+              <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                <Stat icon={<Flame className="size-4 text-coral" />} value={stats.streak} label={stats.streak === 1 ? 'dia seguido' : 'dias seguidos'} />
+                <Stat icon={<Calendar className="size-4 text-link" />} value={stats.month_count} label="no mês" />
+                <Stat icon={<Trophy className="size-4 text-link" />} value={stats.total_count} label="no total" />
+              </div>
+            )}
+          </Link>
         </div>
         <div className="px-3 pb-3">
           <button onClick={openTrain} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-bold text-white active:scale-[0.98]">
@@ -172,15 +149,7 @@ export function WorkoutsPage() {
       {workouts?.length === 0 && (
         <Card>
           <EmptyState title="Monte sua ficha">
-            <div className="w-full space-y-2">
-              <ImportWorkoutButton />
-              <Button onClick={() => navigate('/treinos/fichas-prontas')}>
-                <LayoutList className="size-5" /> Usar uma ficha pronta
-              </Button>
-              <Button variant="ghost" onClick={create} loading={creating}>
-                <Plus className="size-5" /> Montar do zero
-              </Button>
-            </div>
+            <WorkoutOptions />
           </EmptyState>
         </Card>
       )}
@@ -213,21 +182,36 @@ export function WorkoutsPage() {
       )}
 
       {workouts && workouts.length > 0 && (
-        <div className="space-y-2">
-          <ImportWorkoutButton />
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="ghost" onClick={create} loading={creating}>
-              <Plus className="size-5" /> Novo treino
-            </Button>
-            <Button variant="ghost" onClick={() => navigate('/treinos/fichas-prontas')} className="!px-2">
-              <LayoutList className="size-5" /> Fichas prontas
-            </Button>
-          </div>
-        </div>
+        <button onClick={() => openNewWorkout('Adicionar treino')} className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line py-4 text-sm font-semibold text-link active:bg-soft">
+          <Plus className="size-5" /> Adicionar treino
+        </button>
       )}
 
       {/* Meta da semana */}
       <WeeklyGoalSheet open={goalOpen} onClose={() => setGoalOpen(false)} value={stats?.weekly_goal ?? 3} onSaved={(n) => setStats((s) => (s ? { ...s, weekly_goal: n } : s))} />
     </div>
+  )
+}
+
+function Stat({ icon, value, label }: { icon: ReactNode; value: number; label: string }) {
+  return (
+    <div className="rounded-2xl bg-soft py-2.5">
+      <p className="flex items-center justify-center gap-1 font-display text-lg leading-none font-semibold">{icon}{value}</p>
+      <p className="mt-1 text-xs text-muted">{label}</p>
+    </div>
+  )
+}
+
+const TILT = ['rotate-0', 'rotate-8 translate-x-1.5', '-rotate-8 -translate-x-1.5']
+
+/** Pilha com as fotos dos últimos treinos (a mais nova na frente): parece um álbum e abre o histórico */
+function PhotoPile({ photos }: { photos: string[] }) {
+  return (
+    <span className="relative mx-1.5 block size-16 shrink-0" aria-hidden>
+      {photos.length === 0 && <span className="flex size-full items-center justify-center rounded-2xl bg-soft text-link"><Images className="size-7" /></span>}
+      {photos.map((src, i) => (
+        <img key={src} src={src} alt="" style={{ zIndex: photos.length - i }} className={`absolute inset-0 size-full rounded-2xl object-cover ring-2 ring-surface ${TILT[i]}`} />
+      ))}
+    </span>
   )
 }

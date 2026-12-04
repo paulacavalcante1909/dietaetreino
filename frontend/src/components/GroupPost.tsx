@@ -128,7 +128,6 @@ export function WorkoutPhotoField({ photo, onChange, autoOpen = false }: { photo
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-link"><Camera className="size-6" /></span>
           <span className="min-w-0">
             <span className="block font-semibold">Foto do treino</span>
-            <span className="block text-xs text-muted">Obrigatória · câmera ou galeria</span>
           </span>
         </button>
       )}

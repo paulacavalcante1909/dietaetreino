@@ -13,7 +13,7 @@ import type { Exercise, Workout, WorkoutSessionData } from '../lib/types'
 import { clearAdjusted, defaultPrescription, hasDistance, loadAdjusted, isTimed, letter, minutesOf, prescription, suggestedMinutes } from '../lib/workout'
 import { ExerciseImage } from './ExerciseImage'
 import { GroupPostChips, useGroupPost, WorkoutPhotoField } from './GroupPost'
-import { notifyChanged } from './Layout'
+import { notifyChanged, openNewWorkout } from './Layout'
 import { Sheet } from './Sheet'
 import { useToast } from './Toast'
 import { Button } from './ui'
@@ -230,7 +230,7 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
                       />
                     ))}
                     {ready.length === 0 && (
-                      <button onClick={() => go('/treinos')} className="col-span-2 flex items-center gap-3 rounded-2xl border-2 border-dashed border-line p-3 text-left active:scale-[0.98]">
+                      <button onClick={() => { onClose(); openNewWorkout() }} className="col-span-2 flex items-center gap-3 rounded-2xl border-2 border-dashed border-line p-3 text-left active:scale-[0.98]">
                         <span className="flex size-10 items-center justify-center rounded-xl bg-soft text-link"><Plus className="size-5" /></span>
                         <span>
                           <span className="block leading-tight font-bold">Montar minha ficha</span>

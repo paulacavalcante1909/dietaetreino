@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, ChartLine, Check, Droplet, Dumbbell, House, Plus, Scale, Settings, Users, Utensils, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
+import { NewWorkoutSheet } from './NewWorkoutSheet'
 import { Sheet } from './Sheet'
 import { TrainSheet } from './TrainSheet'
 import { useToast } from './Toast'
@@ -32,6 +33,9 @@ export const notifyChanged = () => window.dispatchEvent(new Event('dt:changed'))
 /** Abre a folha "Treinar" de qualquer tela. */
 export const openTrain = () => window.dispatchEvent(new Event('dt:train'))
 
+/** Abre as opções de montar a ficha (foto, ficha pronta ou do zero) de qualquer tela. */
+export const openNewWorkout = (title = 'Montar minha ficha') => window.dispatchEvent(new CustomEvent('dt:new-workout', { detail: title }))
+
 /** Volta para a folha "Treinar" depois de sair dela (ex.: editar um treino): reabre ao montar o Layout. */
 const REOPEN_TRAIN = 'dt_reopen_train'
 export const reopenTrainOnReturn = () => sessionStorage.setItem(REOPEN_TRAIN, '1')
@@ -43,6 +47,7 @@ export function Layout() {
   const mainRef = useRef<HTMLElement>(null)
   const [quick, setQuick] = useState(false)
   const [train, setTrain] = useState(false)
+  const [newWorkout, setNewWorkout] = useState({ open: false, title: '' })
 
   const { has, onlyWeight } = useModules()
   const [left, right] = tabsFor(has, onlyWeight)
@@ -65,8 +70,13 @@ export function Layout() {
       setTrain(true)
     }
     const onTrain = () => setTrain(true)
+    const onNew = (e: Event) => setNewWorkout({ open: true, title: (e as CustomEvent<string>).detail })
     window.addEventListener('dt:train', onTrain)
-    return () => window.removeEventListener('dt:train', onTrain)
+    window.addEventListener('dt:new-workout', onNew)
+    return () => {
+      window.removeEventListener('dt:train', onTrain)
+      window.removeEventListener('dt:new-workout', onNew)
+    }
   }, [])
 
   // Cada aba abre no topo
@@ -111,6 +121,7 @@ export function Layout() {
 
       <QuickActions open={quick} onClose={() => setQuick(false)} />
       <TrainSheet open={train} onClose={() => setTrain(false)} />
+      <NewWorkoutSheet {...newWorkout} onClose={() => setNewWorkout((w) => ({ ...w, open: false }))} />
     </div>
   )
 }
