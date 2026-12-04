@@ -69,7 +69,7 @@ export function WorkoutsPage() {
             <span className="relative inline-flex size-3 rounded-full bg-orchid" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-xs text-white/70">{running.phase === 'finished' ? 'Treino finalizado' : 'Treino em andamento'}</span>
+            <span className="block text-xs text-white/70">{running.phase === 'finished' ? 'Falta a foto' : 'Treino em andamento'}</span>
             <span className="block truncate font-bold">{running.workoutName}</span>
           </span>
           <span className="flex items-center font-bold text-orchid">Abrir <ChevronRight className="size-4" /></span>

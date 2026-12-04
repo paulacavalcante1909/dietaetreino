@@ -1,5 +1,5 @@
 import { ask } from '../components/Dialog'
-import { Check, CloudUpload, Dumbbell, Flame, Play, Plus, Timer, Undo2, X } from 'lucide-react'
+import { Check, CloudUpload, Dumbbell, Flame, Play, Plus, Timer, X } from 'lucide-react'
 import { HoldToDragItem } from '../components/HoldToDrag'
 import { enqueue, flush, isOffline, newRef } from '../lib/outbox'
 import { ExerciseRow, exerciseLine } from '../components/SessionSummary'
@@ -86,6 +86,8 @@ type SetRun = (fn: (r: RunState) => RunState) => void
 /** Exercício incluído no treino de hoje */
 const runItemFrom = (exercise: Exercise, v: SetsValue): RunItem => ({ key: `n-${Date.now()}`, exercise, sets: v.sets, reps: v.reps, notes: v.notes, distanceKm: v.distance_km ?? null, setsDone: 0, done: false })
 
+const FORGOT_MS = 15 * 60_000
+
 /* ───────────────────────── Treino (antes de começar e em andamento) ───────────────────────── */
 
 /**
@@ -132,11 +134,8 @@ function LiveView({ run, setRun }: { run: RunState; setRun: SetRun }) {
     unlockAudio()
     setRun((r) => ({ ...r, phase: 'active', startedAt: r.startedAt ?? Date.now(), current: index }))
   }
-  const finished = { phase: 'finished' as const, current: null, restEndsAt: null, notice: null, timerKey: null, timerEndsAt: null, timerLeftMs: null }
-
-  /** Exercício feito: volta para a lista, para escolher o próximo; o último encerra o treino */
-  const backToList = (r: RunState, items: RunItem[]): RunState =>
-    items.every((i) => i.done) ? { ...r, ...finished, items, finishedAt: Date.now() } : { ...r, items, current: null, restEndsAt: null, notice: null }
+  /** Exercício feito: volta para a lista, para escolher o próximo. Quem encerra o treino é a pessoa, em "Finalizar" */
+  const backToList = (r: RunState, items: RunItem[]): RunState => ({ ...r, items, current: null, restEndsAt: null, notice: null, lastSetAt: Date.now() })
 
   const completeSet = (index: number, kg: number | null) => {
     unlockAudio()
@@ -149,9 +148,9 @@ function LiveView({ run, setRun }: { run: RunState; setRun: SetRun }) {
     const best = Math.max(0, ...(it.lastLoads ?? []))
     const record = !!kg && best > 0 && kg > best && !(it.loads ?? []).some((v) => v != null && v > best)
     const items = run.items.map((x, j) => (j === index ? { ...x, setsDone, done, loads } : x))
-    if (!done) return setRun((r) => ({ ...r, items, notice: record ? `🏆 Recorde: ${kg!.toLocaleString('pt-BR')} kg` : null, restEndsAt: Date.now() + r.restSeconds * 1000 }))
+    if (!done) return setRun((r) => ({ ...r, items, notice: record ? `🏆 Recorde: ${kg!.toLocaleString('pt-BR')} kg` : null, restEndsAt: Date.now() + r.restSeconds * 1000, lastSetAt: Date.now() }))
     setRun((r) => backToList(r, items))
-    if (!items.every((i) => i.done)) toast({ text: `${record ? '🏆 Recorde!' : '✓'} ${it.exercise.name}`, action: { label: 'Desfazer', run: () => undoSet(it.key) } })
+    toast({ text: `${record ? '🏆 Recorde!' : '✓'} ${it.exercise.name}`, action: { label: 'Desfazer', run: () => undoSet(it.key) } })
   }
 
   /** Desfaz uma série (a última, por padrão) e volta para ela */
@@ -167,10 +166,17 @@ function LiveView({ run, setRun }: { run: RunState; setRun: SetRun }) {
     })
 
   const askFinish = async () => {
-    if (!run.items.some((i) => i.setsDone > 0)) return discard()
+    // Começou sem querer: não há o que registrar
+    if (!run.items.some((i) => i.setsDone > 0)) {
+      if (!(await ask({ title: 'Nenhuma série feita', text: 'Sair sem registrar este treino?', confirmLabel: 'Sair', cancelLabel: 'Continuar treinando' }))) return
+      clearRun()
+      return exit()
+    }
     const pending = run.items.length - doneCount
     if (pending > 0 && !(await ask({ title: 'Finalizar o treino?', text: pending === 1 ? 'Falta 1 exercício.' : `Faltam ${pending} exercícios.`, confirmLabel: 'Finalizar', cancelLabel: 'Continuar treinando' }))) return
-    setRun((r) => ({ ...r, ...finished, finishedAt: Date.now() }))
+    // Esqueceu de finalizar: o treino acabou na última série, não agora
+    const end = run.lastSetAt && Date.now() - run.lastSetAt > FORGOT_MS ? run.lastSetAt : Date.now()
+    setRun((r) => ({ ...r, phase: 'finished', finishedAt: end, current: null, restEndsAt: null, notice: null, timerKey: null, timerEndsAt: null, timerLeftMs: null }))
   }
 
   const exit = () => {
@@ -182,12 +188,6 @@ function LiveView({ run, setRun }: { run: RunState; setRun: SetRun }) {
     if (!active) clearRun()
     exit()
   }
-  const discard = async () => {
-    if (!(await ask({ title: 'Descartar o treino?', text: 'Nada será registrado.', confirmLabel: 'Descartar', cancelLabel: 'Continuar treinando', danger: true }))) return
-    clearRun()
-    exit()
-  }
-
   /* ── Ajustes (só hoje) ── */
   const endExercise = (key: string) => setRun((r) => backToList(r, r.items.map((x) => (x.key === key ? { ...x, done: true } : x))))
   const removeItem = (it: RunItem) => {
@@ -220,7 +220,7 @@ function LiveView({ run, setRun }: { run: RunState; setRun: SetRun }) {
       const items = r.items.map((x) => (x.key === key ? { ...x, setsDone: 1, done: true } : x))
       const base = { ...r, timerKey: null, timerEndsAt: null, timerLeftMs: null }
       // Fazendo outra coisa enquanto o tempo corria: não tira a pessoa de onde ela está
-      return r.current === i || items.every((x) => x.done) ? backToList(base, items) : { ...base, items }
+      return r.current === i ? backToList(base, items) : { ...base, items, lastSetAt: Date.now() }
     })
   const startTimer = (it: RunItem) => {
     unlockAudio()
@@ -296,7 +296,6 @@ function LiveView({ run, setRun }: { run: RunState; setRun: SetRun }) {
       <button onClick={() => setAdding(true)} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line py-4 text-sm font-semibold text-link active:bg-soft">
         <Plus className="size-5" /> Adicionar exercício
       </button>
-      {active && <button onClick={discard} className="mt-4 w-full py-2 text-sm font-semibold text-muted">Descartar treino</button>}
 
       <div className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/90 backdrop-blur-lg">
         <div className="mx-auto max-w-lg px-5 py-3">
@@ -442,6 +441,11 @@ function FinishedView({ run, setRun }: { run: RunState; setRun: SetRun }) {
 
   useEffect(() => {
     window.scrollTo(0, 0)
+    // Voltou para pôr a foto: se o treino foi excluído ou já ganhou foto em outra tela, não há o que concluir
+    if (run.sessionId)
+      api<{ session: WorkoutSessionData }>(`/workout-sessions/${run.sessionId}`)
+        .then((r) => r.session.checkin?.photo_url && leave(`/treino/${run.sessionId}`))
+        .catch((e: ApiError) => e.status === 404 && leave('/treinos'))
     save()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -479,41 +483,11 @@ function FinishedView({ run, setRun }: { run: RunState; setRun: SetRun }) {
     leave('/')
   }
 
-  // Voltar ao treino depois de encerrar (com ou sem mais um exercício): o registro já salvo sai e é refeito completo no fim
-  const [adding, setAdding] = useState(false)
-  const [resuming, setResuming] = useState(false)
-  const resume = async (extra?: RunItem) => {
-    setResuming(true)
-    try {
-      await api(`/workout-sessions/${run.sessionId}`, { method: 'DELETE' })
-    } catch (err) {
-      toast({ text: (err as ApiError).message })
-      setResuming(false)
-      return
-    }
-    setRun((r) => {
-      const items = extra ? [...r.items, extra] : r.items
-      return { ...r, phase: 'active', finishedAt: null, sessionId: null, kcalBurned: null, durationSeconds: null, items, current: extra ? items.length - 1 : null, ...(r.workoutId === 0 ? { workoutName: looseName(items) } : {}) }
-    })
-  }
-
-  // Desfazer: apaga o treino salvo (e as calorias gastas dele)
-  const undo = async () => {
-    if (!(await ask({ title: 'Descartar o treino?', text: 'Nada será registrado.', confirmLabel: 'Descartar', cancelLabel: 'Manter treino', danger: true }))) return
-    if (run.sessionId) await api(`/workout-sessions/${run.sessionId}`, { method: 'DELETE' }).catch(() => {})
-    toast({ text: 'Treino descartado' })
-    leave('/treinos')
-  }
-
   return (
     <div className="safe-top mx-auto flex min-h-full max-w-lg flex-col px-5 pt-4 pb-8">
-      {/* Cancelar: não registra o treino (apaga o que já foi salvo) */}
-      <header className="mb-2 flex h-10 justify-end">
-        {(run.sessionId || error) && (
-          <button onClick={undo} className="flex items-center gap-1.5 rounded-full bg-soft px-4 py-2 text-sm font-semibold text-muted active:scale-95">
-            <X className="size-4" /> Descartar
-          </button>
-        )}
+      {/* Sair sem a foto: o treino já está salvo e fica como "Falta a foto" em Hoje e em Treinos */}
+      <header className="h-10">
+        <BackButton onClick={() => navigate('/', { replace: true })} label="Fazer a foto depois" />
       </header>
       <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 14 }} className="text-center">
         <Mascot size={88} className="mx-auto" />
@@ -540,23 +514,12 @@ function FinishedView({ run, setRun }: { run: RunState; setRun: SetRun }) {
       )}
 
       <div className="mt-5 space-y-3">
-        <AddExercise open={adding} onClose={() => setAdding(false)} onAdd={(e, v) => {
-          setAdding(false)
-          resume(runItemFrom(e, v))
-        }} />
         {/* Foto obrigatória: o seletor (câmera ou galeria) abre assim que o treino termina */}
         <WorkoutPhotoField photo={photo} onChange={setPhoto} autoOpen />
         <GroupPostChips state={groupPost} />
         <Button onClick={conclude} disabled={(!run.sessionId && !run.sessionRef) || !photo} loading={saving || finishing}>
           <Check className="size-5" strokeWidth={3} /> {!photo ? 'Falta a foto' : posting ? `Concluir e postar (${groupPost.count})` : 'Concluir'}
         </Button>
-        {/* O último exercício encerra o treino sozinho: daqui dá para voltar e corrigir, ou fazer mais um */}
-        {run.sessionId && (
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="ghost" onClick={() => resume()} disabled={resuming || finishing} className="!px-2 text-sm"><Undo2 className="size-4" /> Voltar ao treino</Button>
-            <Button variant="ghost" onClick={() => setAdding(true)} disabled={resuming || finishing} className="!px-2 text-sm"><Plus className="size-4" /> Mais um exercício</Button>
-          </div>
-        )}
       </div>
 
       <ul className="mt-5 space-y-1.5">

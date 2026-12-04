@@ -153,7 +153,7 @@ function NextWorkout({ workouts, trainedToday, isNew }: { workouts: Workout[]; t
   const run = loadRun()
   if (run && run.phase !== 'prep')
     return (
-      <Hero label={run.phase === 'finished' ? 'Falta concluir' : 'Treino em andamento'} title={run.workoutName} badge={<Play className="size-6 fill-current" />}>
+      <Hero label={run.phase === 'finished' ? 'Falta a foto' : 'Treino em andamento'} title={run.workoutName} badge={<Play className="size-6 fill-current" />}>
         <Link to={runPath(run)} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary font-bold text-white active:scale-[0.98]">
           <Play className="size-5 fill-current" /> Continuar
         </Link>

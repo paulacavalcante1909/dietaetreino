@@ -172,7 +172,7 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
               <span className="relative inline-flex size-3 rounded-full bg-orchid" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-xs text-white/70">{inProgress.phase === 'finished' ? 'Treino finalizado' : 'Em andamento'}</span>
+              <span className="block text-xs text-white/70">{inProgress.phase === 'finished' ? 'Falta a foto' : 'Em andamento'}</span>
               <span className="block truncate font-bold">{inProgress.workoutName}</span>
             </span>
             <span className="flex items-center font-bold text-orchid">Continuar <ChevronRight className="size-4" /></span>

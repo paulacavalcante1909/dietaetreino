@@ -28,6 +28,7 @@ export interface RunState {
   finishedAt: number | null
   current: number | null // exercício aberto
   restEndsAt: number | null // fim do descanso atual
+  lastSetAt?: number | null // última série feita
   restSeconds: number // descanso padrão entre séries
   sessionId: number | null // salvo no servidor
   sessionRef?: string | null // salvo na fila offline (enviado quando a internet voltar)

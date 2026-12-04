@@ -1,3 +1,4 @@
+import { clearRun, loadRun } from '../lib/run'
 import { ask } from '../components/Dialog'
 import { Download, Dumbbell, Flame, Pencil, Route, Share2, Timer, Trash2, Users } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
@@ -100,6 +101,7 @@ export function TrainingPage() {
   const remove = async () => {
     if (!session || !(await ask({ title: `Remover “${session.workout_name}”?`, text: 'Ele sai do histórico, com a foto, e as calorias gastas são removidas.', confirmLabel: 'Remover treino', danger: true }))) return
     await api(`/workout-sessions/${session.id}`, { method: 'DELETE' })
+    if (loadRun()?.sessionId === session!.id) clearRun() // ainda esperava a foto
     notifyChanged()
     toast({ text: 'Treino removido' })
     leave()
