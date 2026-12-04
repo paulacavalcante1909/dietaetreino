@@ -254,13 +254,7 @@ class FoodController extends Controller
 
     private function detail(Request $request, Food $food): array
     {
-        $food->load('portions');
-
-        return [
-            ...$food->toArray(),
-            'is_mine' => $food->isOwnedBy($request->user()),
-            'is_favorite' => $request->user()->favorites()->where('food_id', $food->id)->exists(),
-        ];
+        return $food->load('portions')->detailFor($request->user());
     }
 
     private function validated(Request $request): array

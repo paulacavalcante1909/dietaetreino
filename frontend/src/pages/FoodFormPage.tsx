@@ -1,10 +1,13 @@
 import { ask } from '../components/Dialog'
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useState, type FormEvent } from 'react'
+import { Camera, Sparkles } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useToast } from '../components/Toast'
 import { Alert, BackButton, Button, Field, Spinner } from '../components/ui'
-import { api, ApiError } from '../lib/api'
+import { useAiStatus } from '../lib/ai'
+import { api, ApiError, apiUpload } from '../lib/api'
+import { compressImage } from '../lib/image'
 import { num } from '../lib/nutrition'
 import type { FoodDetail } from '../lib/types'
 
@@ -37,6 +40,22 @@ const empty = (name = '', ean = ''): Form => ({
   kcal: '', carbs: '', protein: '', fat: '', sodium: '', fiber: '', portions: [],
 })
 
+/** Valores lidos da foto da tabela nutricional (backend: /foods/label) */
+interface Label {
+  name: string | null
+  brand: string | null
+  basis_qty: number | null
+  basis_unit: 'g' | 'ml'
+  serving_qty: number | null
+  serving_label: string | null
+  kcal: number | null
+  carbs: number | null
+  protein: number | null
+  fat: number | null
+  sodium_mg: number | null
+  fiber: number | null
+}
+
 const s = (n: number | null | undefined) => (n == null ? '' : String(n).replace('.', ','))
 
 /** Cadastro/edição manual de alimento (valores como no rótulo). */
@@ -49,6 +68,10 @@ export function FoodFormPage() {
   const [loading, setLoading] = useState(!!id)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
+  const [reading, setReading] = useState(false)
+  const ai = useAiStatus()
+  const [fromPhoto, setFromPhoto] = useState(false)
+  const photoInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!id) return
@@ -61,6 +84,38 @@ export function FoodFormPage() {
       setLoading(false)
     })
   }, [id])
+
+  // Foto da tabela → preenche o formulário para a pessoa conferir (nada é salvo sozinho)
+  const readLabel = async (file: File) => {
+    setReading(true)
+    setError(null)
+    try {
+      const data = new FormData()
+      data.append('photo', await compressImage(file, 1600, 0.85), 'tabela.jpg')
+      const { label: l } = await apiUpload<{ label: Label }>('/foods/label', data)
+      setForm((f) => {
+        const basis = l.basis_qty ?? l.serving_qty ?? 100
+        const portionLabel = l.serving_label?.trim() || 'porção'
+        const hasPortion = l.serving_qty && l.serving_qty !== basis && !f.portions.some((p) => num(p.qty) === l.serving_qty)
+        return {
+          ...f,
+          name: f.name.trim() ? f.name : (l.name ?? ''),
+          brand: f.brand.trim() ? f.brand : (l.brand ?? ''),
+          base_qty: s(basis),
+          base_unit: l.basis_unit,
+          kcal: s(l.kcal), carbs: s(l.carbs), protein: s(l.protein), fat: s(l.fat), sodium: s(l.sodium_mg), fiber: s(l.fiber),
+          portions: hasPortion ? [...f.portions, { label: portionLabel, qty: s(l.serving_qty) }] : f.portions,
+        }
+      })
+      setFromPhoto(true)
+      navigator.vibrate?.(30)
+    } catch (e) {
+      toast({ text: (e as ApiError).message })
+    } finally {
+      setReading(false)
+      if (photoInput.current) photoInput.current.value = ''
+    }
+  }
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }))
   const decimal = (v: string) => v.replace(/[^\d.,]/g, '')
@@ -110,6 +165,36 @@ export function FoodFormPage() {
 
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert>{Object.keys(error.errors).length > 0 ? 'Confira os campos destacados.' : error.message}</Alert>}
+
+        {/* Ler a tabela nutricional por foto */}
+        <input ref={photoInput} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && readLabel(e.target.files[0])} />
+        {ai?.available && (fromPhoto ? (
+          <div className="flex items-start gap-3 rounded-2xl bg-soft px-4 py-3">
+            <Sparkles className="mt-0.5 size-5 shrink-0 text-link" />
+            <div className="min-w-0 flex-1 text-sm">
+              <p className="font-semibold">Preenchido pela foto</p>
+              <p className="text-muted">Confira os valores com o rótulo antes de cadastrar.</p>
+            </div>
+            <button type="button" onClick={() => photoInput.current?.click()} disabled={reading} className="shrink-0 text-sm font-semibold text-link">
+              {reading ? 'Lendo…' : 'Ler de novo'}
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => photoInput.current?.click()}
+            disabled={reading}
+            className="flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-line px-4 py-3.5 text-left active:bg-soft disabled:opacity-70"
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-link">
+              <Camera className={`size-5 ${reading ? 'animate-pulse' : ''}`} />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-semibold">{reading ? 'Lendo a tabela…' : 'Ler tabela pela foto'}</span>
+              <span className="block text-xs text-muted">{reading ? 'Leva alguns segundos' : 'Tire uma foto da tabela nutricional e os valores são preenchidos'}</span>
+            </span>
+          </button>
+        ))}
 
         <Field label="Nome" name="name" required placeholder="ex.: Iogurte grego natural" value={form.name} onChange={(e) => set('name', e.target.value)} error={error?.field('name')} />
         <div className="grid grid-cols-2 gap-3">

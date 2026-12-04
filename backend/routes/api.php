@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\GroupController;
 use App\Http\Controllers\Api\MealController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PasswordResetController;
+use App\Http\Controllers\Api\PhotoReadController;
 use App\Http\Controllers\Api\RecipeController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\StatsController;
@@ -93,6 +94,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/foods/common', [FoodController::class, 'common']);
     Route::get('/foods/favorites', [FoodController::class, 'favorites']);
     Route::get('/foods/mine', [FoodController::class, 'mine']);
+    Route::get('/ai', [PhotoReadController::class, 'status']);
+    Route::post('/foods/label', [PhotoReadController::class, 'label'])->middleware('throttle:10,1');
+    Route::post('/foods/plate', [PhotoReadController::class, 'plate'])->middleware('throttle:10,1');
     Route::post('/foods', [FoodController::class, 'store']);
     Route::get('/foods/{food}', [FoodController::class, 'show']);
     Route::put('/foods/{food}', [FoodController::class, 'update']);

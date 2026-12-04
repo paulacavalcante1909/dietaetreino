@@ -15,7 +15,7 @@ export function TermsPage() {
       <div className="mb-3"><BackButton onClick={() => navigate(-1)} /></div>
       <h1 className="mb-4 text-2xl font-bold">Termos de Uso e Privacidade</h1>
       <div className="space-y-4 text-sm leading-relaxed text-muted">
-        <p className="rounded-2xl bg-soft p-3 text-xs">Última atualização: novembro de 2026. Ao criar sua conta, você concorda com estes termos.</p>
+        <p className="rounded-2xl bg-soft p-3 text-xs">Última atualização: dezembro de 2026. Ao criar sua conta, você concorda com estes termos.</p>
 
         <h2 className="pt-2 font-semibold text-ink">1. O que é o app</h2>
         <p>
@@ -29,6 +29,7 @@ export function TermsPage() {
           <li><strong>Conta:</strong> nome, e-mail e senha (guardada de forma criptografada, nunca em texto).</li>
           <li><strong>Saúde e hábitos</strong> (dados pessoais sensíveis pela LGPD): metas, alimentos registrados, água, peso, fichas e treinos realizados, gasto calórico estimado.</li>
           <li><strong>Fotos dos treinos</strong>, se você optar por enviar.</li>
+          <li><strong>Fotos de comida e de rótulos</strong>, se você usar a leitura por IA (não ficam guardadas).</li>
           <li>Preferências do app (tema, metas, refeições). Não coletamos localização, contatos nem dados de outros apps.</li>
         </ul>
 
@@ -36,7 +37,8 @@ export function TermsPage() {
         <p>
           Usamos seus dados <strong>somente para fazer o app funcionar para você</strong>: mostrar seu dia, seu histórico e seus gráficos. A base legal é o
           seu <strong>consentimento</strong> (LGPD, art. 11, I), dado ao aceitar estes termos, e a execução do serviço que você solicitou. Não vendemos,
-          não alugamos e não compartilhamos seus dados com anunciantes ou terceiros.
+          não alugamos e não compartilhamos seus dados com anunciantes. O único envio a terceiros é o das fotos de comida e de rótulos que você pedir para a
+          inteligência artificial ler (item 4).
         </p>
 
         <h2 className="pt-2 font-semibold text-ink">4. Onde ficam e quem acessa</h2>
@@ -44,6 +46,12 @@ export function TermsPage() {
           Os dados ficam em servidor no Brasil contratado pelo app, com acesso protegido. As fotos ficam fora de qualquer área pública, sem metadados de
           localização, e só abrem por link temporário para a própria dona da conta. Buscas de produtos por nome ou código de barras são consultadas na Open
           Food Facts sem enviar dados seus.
+        </p>
+        <p>
+          <strong>Leitura de fotos por inteligência artificial (opcional):</strong> quando você fotografa um prato ou uma tabela nutricional, a foto e a
+          observação que você escrever são enviadas à <strong>Anthropic</strong> (empresa dos Estados Unidos que fornece a IA Claude) só para reconhecer os
+          alimentos. Não enviamos seu nome, e-mail nem outros dados da conta. A foto não fica guardada no app; a Anthropic pode mantê-la por tempo limitado,
+          conforme a política dela. Os resultados são estimativas: confira antes de registrar. Para não usar, basta não enviar fotos de comida.
         </p>
 
         <h2 className="pt-2 font-semibold text-ink">5. Por quanto tempo guardamos</h2>

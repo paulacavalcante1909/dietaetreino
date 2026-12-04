@@ -10,6 +10,7 @@ import { notifyChanged } from '../components/Layout'
 import { LazyBarcodeScanner as BarcodeScanner } from '../components/LazyBarcodeScanner'
 import { MealHistory } from '../components/MealCard'
 import { MealSuggestions } from '../components/MealSuggestions'
+import { PlatePhoto } from '../components/PlatePhoto'
 import { RecipeSheet, type RecipeAdjustment } from '../components/RecipeSheet'
 import { fmtKcal } from '../components/Ring'
 import { useToast } from '../components/Toast'
@@ -110,6 +111,23 @@ export function AddFoodPage() {
   const useFood = async (food: FoodDetail, quantity: number, portionId: number | null) => {
     putOnPlate(foodPlateItem(food, quantity, portionId))
     setTarget(null)
+  }
+
+  // Prato lido pela foto: junta tudo (o mesmo alimento soma) e abre o resumo para registrar
+  const usePhoto = (items: PlateItem[]) => {
+    setPlate((list) => {
+      const next = [...list]
+      for (const item of items) {
+        const at = next.findIndex((x) => x.key === item.key)
+        const old = next[at]
+        if (old?.kind === 'food' && item.kind === 'food') {
+          const portion = old.food.portions.find((p) => p.id === old.portion_id)
+          next[at] = foodPlateItem(item.food, item.quantity + old.quantity * (portion?.qty ?? 1), null)
+        } else next.push(item)
+      }
+      return next
+    })
+    setPlateOpen(true)
   }
 
   const useRecipe = async (servings: number, items: RecipeAdjustment[] | null) => {
@@ -290,6 +308,9 @@ export function AddFoodPage() {
       {!searching && mealId > 0 && day && !dayMeal?.entries.length && (
         <MealSuggestions mealId={mealId} mealName={mealName} date={date} refreshKey={refreshKey} onAdded={() => setRefreshKey((k) => k + 1)} onRemoved={() => setRefreshKey((k) => k + 1)} />
       )}
+
+      {/* A IA monta o prato pela foto */}
+      {!searching && mealId > 0 && <PlatePhoto autoOpen={params.get('foto') === '1'} onUse={usePhoto} />}
 
       {mealId === 0 && <div className="h-40 animate-pulse rounded-[var(--radius-card)] bg-soft" />}
       {mealId > 0 && <FoodSearch

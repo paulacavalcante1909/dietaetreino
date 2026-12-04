@@ -74,7 +74,7 @@ export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     if (res.status === 401 && token) onUnauthorized()
-    const message = res.status === 413 ? 'A foto é muito grande.' : res.status >= 500 ? 'Algo deu errado no servidor. Tente novamente.' : (data.message ?? 'Não foi possível concluir.')
+    const message = res.status === 413 ? 'A foto é muito grande.' : (data.message ?? (res.status >= 500 ? 'Algo deu errado no servidor. Tente novamente.' : 'Não foi possível concluir.'))
     throw new ApiError(res.status, message, data.errors ?? {})
   }
   return data as T

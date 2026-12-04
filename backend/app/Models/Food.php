@@ -89,6 +89,22 @@ class Food extends Model
         return $q->where(fn ($w) => $w->whereNull('user_id')->orWhere('user_id', $user->id));
     }
 
+    /**
+     * Ficha do alimento como o app usa (com porções e se é favorito).
+     *
+     * @return array<string, mixed>
+     */
+    public function detailFor(User $user): array
+    {
+        $this->loadMissing('portions');
+
+        return [
+            ...$this->toArray(),
+            'is_mine' => $this->isOwnedBy($user),
+            'is_favorite' => $user->favorites()->where('food_id', $this->id)->exists(),
+        ];
+    }
+
     public function isOwnedBy(User $user): bool
     {
         return $this->user_id === $user->id;

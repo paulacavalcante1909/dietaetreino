@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChartLine, Check, Droplet, Dumbbell, House, Plus, Scale, Settings, Users, Utensils, type LucideIcon } from 'lucide-react'
+import { Camera, ChartLine, Check, Droplet, Dumbbell, House, Plus, Scale, Settings, Users, Utensils, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { Sheet } from './Sheet'
 import { TrainSheet } from './TrainSheet'
 import { useToast } from './Toast'
+import { useAiStatus } from '../lib/ai'
 import { api, ApiError } from '../lib/api'
 import { isoDate } from '../lib/date'
 import { mealForNow } from '../lib/meals'
@@ -142,6 +143,7 @@ function QuickActions({ open, onClose }: { open: boolean; onClose: () => void })
   const [busy, setBusy] = useState(false)
   const { has } = useModules()
   const food = has('food')
+  const ai = useAiStatus()
 
   useEffect(() => {
     if (open && food && !meals) api<{ meals: Meal[] }>('/meals').then((r) => setMeals(r.meals)).catch(() => {})
@@ -180,6 +182,14 @@ function QuickActions({ open, onClose }: { open: boolean; onClose: () => void })
           {food && <QuickTile icon={Utensils} label="Refeição" hint={suggested?.name ?? 'Registrar'} onClick={() => go(suggested ? `/adicionar?refeicao=${suggested.id}` : '/adicionar')} />}
           {food && <QuickTile icon={Droplet} label="Água" hint="+250 ml" tone="water" disabled={busy} onClick={() => water(250)} />}
         </div>
+
+        {food && ai?.available && (
+          <button onClick={() => go(`/adicionar?foto=1${suggested ? `&refeicao=${suggested.id}` : ''}`)} className="flex w-full items-center gap-3 rounded-2xl bg-primary/10 px-4 py-3 text-left ring-1 ring-primary/25 active:scale-[0.98]">
+            <Camera className="size-5 text-link" />
+            <span className="flex-1 font-semibold">Fotografar o prato</span>
+            <span className="text-xs text-muted">a IA conta as calorias</span>
+          </button>
+        )}
 
         {food && meals && meals.filter((m) => m.active).length > 1 && (
           <div>

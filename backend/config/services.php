@@ -21,6 +21,16 @@ return [
         'subject' => env('VAPID_SUBJECT', 'https://dietaetreino.agenciapaulacavalcante.com.br'),
     ],
 
+    // Leitura de fotos: tabela nutricional e prato de comida (Claude, visão + saída estruturada)
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
+        // Fotos lidas por pessoa por dia (tabela + prato), para o gasto não fugir do controle
+        'daily_limit' => (int) env('ANTHROPIC_DAILY_LIMIT', 15),
+        // Fotos lidas por dia somando todo mundo (teto de segurança)
+        'daily_total' => (int) env('ANTHROPIC_DAILY_TOTAL', 500),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
