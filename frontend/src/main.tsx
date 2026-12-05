@@ -11,8 +11,10 @@ import '@fontsource/sora/700.css'
 import '@fontsource/sora/800.css'
 import './index.css'
 import { setupPwa } from './lib/pwa'
+import { resumeRecording } from './lib/recorder'
 
 setupPwa()
+resumeRecording()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

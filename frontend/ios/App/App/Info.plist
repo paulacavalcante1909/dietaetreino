@@ -6,6 +6,14 @@
 	<string>pt-BR</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Para fotografar o prato, a tabela nutricional e o treino, e ler códigos de barras.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Para gravar a distância e o percurso da corrida, do pedal e da caminhada.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Para continuar gravando o percurso com a tela bloqueada.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Para escolher fotos do prato e do treino.</string>
 	<key>CFBundleDisplayName</key>

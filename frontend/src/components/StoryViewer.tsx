@@ -1,3 +1,5 @@
+import { RouteDrawing } from './RouteDrawing'
+import { decode } from '../lib/polyline'
 import { animate, AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion'
 import { Eye, Flame, Route, Send, Timer, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -156,7 +158,14 @@ export function StoryViewer({ stories, start, onClose, onChange }: { stories: St
         {/* Foto + área de toque */}
         <div className="absolute inset-0 touch-none select-none" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
           <AnimatePresence mode="wait">
-            <motion.img key={story.session_id} src={story.photo_url ?? ''} alt={`Treino de ${story.user.name}`} className="size-full object-cover" initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} exit={{ opacity: 0.4 }} draggable={false} />
+            {story.photo_url || !story.route ? (
+              <motion.img key={story.session_id} src={story.photo_url ?? ''} alt={`Treino de ${story.user.name}`} className="size-full object-cover" initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} exit={{ opacity: 0.4 }} draggable={false} />
+            ) : (
+              // Sem foto: o percurso do GPS no lugar dela
+              <motion.div key={story.session_id} className="flex size-full items-center justify-center bg-gradient-to-br from-[#1d1f24] to-[#0d0e10] px-8 pb-40" initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} exit={{ opacity: 0.4 }}>
+                <RouteDrawing points={decode(story.route)} className="aspect-square w-full" width={5} />
+              </motion.div>
+            )}
           </AnimatePresence>
           <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/60 to-transparent" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black/85 to-transparent" />

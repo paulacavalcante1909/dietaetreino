@@ -32,6 +32,7 @@ export default defineConfig({
       },
       workbox: {
         importScripts: ['push-sw.js'], // lembretes: recebe o push e trata o toque/ações
+        globIgnores: ['**/node_modules/**', 'assets/StreetMap-*'], // o mapa só é baixado por quem abre um percurso
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,

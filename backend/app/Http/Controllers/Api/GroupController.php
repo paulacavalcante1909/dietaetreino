@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Checkin;
 use App\Models\Group;
 use App\Models\GroupComment;
 use App\Models\GroupMember;
@@ -134,7 +133,7 @@ class GroupController extends Controller
 
     // ---------------------------------------------------------------- compartilhar
 
-    /** Compartilha um treino em vários grupos de uma vez (foto obrigatória). */
+    /** Compartilha um treino em vários grupos de uma vez (com foto, ou o percurso do GPS no lugar dela). */
     public function share(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -144,7 +143,7 @@ class GroupController extends Controller
             'group_ids.*' => ['integer'],
         ]);
         $session = WorkoutSession::where('user_id', $user->id)->findOrFail($data['session_id']);
-        if (! Checkin::where('session_id', $session->id)->whereNotNull('photo_path')->exists()) {
+        if (! $session->hasProof()) {
             throw ValidationException::withMessages(['photo' => 'Adicione uma foto do treino para postar nos grupos.']);
         }
 
@@ -203,7 +202,7 @@ class GroupController extends Controller
         $groups = $this->myGroups($user);
         $sessions = WorkoutSession::where('user_id', $user->id)
             ->whereDate('date', '>=', now()->subDays(13)->toDateString())
-            ->with('checkin')
+            ->with(['checkin', 'route:id,workout_session_id,preview'])
             ->orderByDesc('date')->orderByDesc('finished_at')
             ->limit(30)->get();
         $posted = GroupPost::whereIn('session_id', $sessions->pluck('id'))->get(['session_id', 'group_id'])->groupBy('session_id');
@@ -215,6 +214,7 @@ class GroupController extends Controller
             'duration_seconds' => $s->duration_seconds,
             'kcal_burned' => $s->kcal_burned,
             'photo_url' => $s->checkin?->photo_url,
+            'route' => $s->route?->preview,
             'group_ids' => $ids = $posted->get($s->id)?->pluck('group_id')->values()->all() ?? [],
             'open_ids' => $this->openFor($s, $groups, $ids),
         ])->values()]);
@@ -243,7 +243,7 @@ class GroupController extends Controller
         $me = $this->member($request, $group);
         $before = (int) $request->query('antes', 0);
         $posts = $group->posts()
-            ->with(['user:id,name,avatar_path', 'session.checkin'])
+            ->with(['user:id,name,avatar_path', 'session.checkin', 'session.route:id,workout_session_id,preview'])
             ->withCount('comments')
             ->when($before > 0, fn ($q) => $q->where('id', '<', $before))
             ->orderByDesc('id')->limit(20)->get();
@@ -263,6 +263,7 @@ class GroupController extends Controller
                     'exercises' => collect($p->session->exercises)->pluck('name')->take(6)->values(),
                 ],
                 'photo_url' => $p->session->checkin?->photo_url,
+                'route' => $p->session->route?->preview,
                 'note' => $p->session->checkin?->note,
                 'reactions' => collect(GroupReaction::EMOJIS)->map(fn ($e) => [
                     'emoji' => $e,

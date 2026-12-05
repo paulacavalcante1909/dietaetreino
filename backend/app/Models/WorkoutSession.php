@@ -17,6 +17,18 @@ class WorkoutSession extends Model
         return $this->hasOne(Checkin::class, 'session_id');
     }
 
+    /** Percurso do GPS (corrida, pedal, caminhada gravados no app). */
+    public function route(): HasOne
+    {
+        return $this->hasOne(WorkoutRoute::class);
+    }
+
+    /** Vale como prova do treino nos grupos: foto ou percurso do GPS. */
+    public function hasProof(): bool
+    {
+        return Checkin::where('session_id', $this->id)->whereNotNull('photo_path')->exists() || $this->route()->exists();
+    }
+
     protected function casts(): array
     {
         return [

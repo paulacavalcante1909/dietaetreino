@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Placar do grupo: treinos compartilhados (regra do grupo: 1 ponto por dia ou cada treino conta),
- * só treino com foto e (se houver regra) com o mínimo de minutos, dentro do período.
+ * só treino com foto (ou percurso do GPS) e (se houver regra) com o mínimo de minutos, dentro do período.
  * Empate: fica na frente quem chegou primeiro àquela pontuação.
  */
 class GroupBoard
@@ -24,7 +24,10 @@ class GroupBoard
 
         $rows = DB::table('group_posts as p')
             ->join('workout_sessions as s', 's.id', '=', 'p.session_id')
-            ->join('checkins as c', fn ($j) => $j->on('c.session_id', '=', 's.id')->whereNotNull('c.photo_path'))
+            // Prova do treino: foto ou percurso do GPS
+            ->where(fn ($q) => $q
+                ->whereExists(fn ($e) => $e->from('checkins as c')->whereColumn('c.session_id', 's.id')->whereNotNull('c.photo_path'))
+                ->orWhereExists(fn ($e) => $e->from('workout_routes as r')->whereColumn('r.workout_session_id', 's.id')))
             ->where('p.group_id', $group->id)
             ->whereBetween('s.date', [$from, $to])
             ->where('s.duration_seconds', '>=', $group->min_minutes * 60)

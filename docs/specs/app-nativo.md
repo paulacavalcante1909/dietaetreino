@@ -7,7 +7,7 @@ O app nativo usa o **Capacitor**: as telas são as mesmas do site no ar
 
 O que fica fora desta versão de teste:
 - Lojas: o app não está na App Store nem no Google Play.
-- Lembretes: continuam só no app instalado pelo site.
+- Lembretes no iPhone: continuam só no app instalado pelo site. No Android chegam pelo app (veja a seção 4).
 
 ---
 
@@ -66,6 +66,27 @@ Para atualizar, gere de novo e instale por cima: os dados continuam.
 
 ---
 
+## 4. Lembretes no Android (Firebase, uma vez só)
+
+### No Firebase
+1. Entre em **console.firebase.google.com** com uma conta Google e clique em **Criar um projeto**. Nome: `Dieta e Treino`. O Google Analytics pode ficar desligado.
+2. Na tela do projeto, clique no ícone do **Android**.
+   - **Nome do pacote:** `br.com.agenciapaulacavalcante.dietaetreino` (igual, letra por letra).
+   - Apelido: `Dieta & Treino`. O SHA-1 pode ficar em branco.
+3. Clique em **Registrar app** e baixe o **google-services.json**. Pule os outros passos (já estão no projeto).
+4. Coloque o arquivo em `frontend/android/app/google-services.json`.
+5. Na engrenagem ⚙️ → **Configurações do projeto** → aba **Contas de serviço** → **Gerar nova chave privada**. Baixa outro arquivo JSON: essa é a chave do servidor. **Não mande por WhatsApp nem coloque no GitHub.**
+
+### No servidor
+1. Envie a chave do passo 5 para o servidor, fora da pasta pública, por exemplo `backend/storage/app/firebase.json`.
+2. No `.env` do servidor: `FCM_CREDENTIALS=/caminho/completo/backend/storage/app/firebase.json`.
+3. Rode `php artisan migrate` e `php artisan config:cache`.
+
+### No celular
+Gere o APK de novo (seção 3) e instale por cima. Em **Ajustes → Lembretes**, toque em **Ligar lembretes** e depois em testar.
+
+---
+
 ## O que mudou no código
 
 - `frontend/capacitor.config.ts`: nome, identificador e endereço do site.
@@ -75,7 +96,9 @@ Para atualizar, gere de novo e instale por cima: os dados continuam.
   - sem o convite para instalar
   - sem o cache do site instalado
   - cor da barra de status de acordo com o tema
-  - aviso em Lembretes
+  - aviso em Lembretes (iPhone)
+- `frontend/src/lib/push.ts`: no Android, lembretes pelo Firebase (`@capacitor/push-notifications`). Tocar na notificação abre a tela dela.
+- `backend/app/Services/FcmSender.php`: envio pelo Firebase. Aparelhos Android ficam em `push_subscriptions` com `kind = fcm`.
 
 ## Próximo passo: GPS (estilo Strava)
 

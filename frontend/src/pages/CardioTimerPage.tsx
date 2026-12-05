@@ -5,11 +5,20 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ask } from '../components/Dialog'
 import { reopenTrainOnReturn } from '../components/Layout'
 import { BackButton } from '../components/ui'
+import { GpsActivity } from '../components/GpsActivity'
+import { hasGps } from '../lib/gps'
 import { CARDIO, clearCardio, clock, elapsedMs, loadCardio, saveCardio, setTrainPrefill, type CardioSlug, type CardioTimer } from '../lib/cardio'
 import { useNow } from '../lib/run'
 
-/** Tela cheia: Iniciar → cronômetro com Pausar/Continuar → Finalizar abre o registro com o tempo preenchido. */
+/** Corrida, pedal e caminhada. Tela cheia: Iniciar → cronômetro com Pausar/Continuar → Finalizar abre o registro com o tempo preenchido. */
 export function CardioTimerPage() {
+  const { slug } = useParams()
+  if (hasGps() && slug && slug in CARDIO) return <GpsActivity slug={slug as CardioSlug} />
+  return <Stopwatch />
+}
+
+/** No site (e no app sem GPS): só o tempo (o navegador perde o GPS com a tela apagada) */
+function Stopwatch() {
   const { slug } = useParams()
   const navigate = useNavigate()
   const info = slug && slug in CARDIO ? CARDIO[slug as CardioSlug] : null

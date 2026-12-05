@@ -11,6 +11,7 @@ use App\Services\CalorieEstimator;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class WorkoutSessionController extends Controller
 {
@@ -24,6 +25,13 @@ class WorkoutSessionController extends Controller
             'started_at' => ['required', 'date'],
             'finished_at' => ['required', 'date', 'after_or_equal:started_at'],
             ...self::EXERCISE_RULES,
+            'route' => ['nullable', 'array'],
+            'route.polyline' => ['required_with:route', 'string', 'max:2000000'],
+            'route.preview' => ['required_with:route', 'string', 'max:20000'],
+            'route.distance_m' => ['required_with:route', 'integer', 'min:0', 'max:500000'],
+            'route.moving_seconds' => ['required_with:route', 'integer', 'min:0', 'max:86400'],
+            'route.splits' => ['present_with:route', 'array', 'max:500'],
+            'route.splits.*' => ['integer', 'min:1', 'max:86400'],
         ]);
 
         $workoutId = isset($data['workout_id'])
@@ -45,9 +53,14 @@ class WorkoutSessionController extends Controller
         ]);
         $session->user_id = $user->id;
         $this->estimate($session);
-        $session->save();
+        DB::transaction(function () use ($session, $data) {
+            $session->save();
+            if (isset($data['route'])) {
+                $session->route()->create($data['route']);
+            }
+        });
 
-        return response()->json(['session' => $session], 201);
+        return response()->json(['session' => $session->load('route')], 201);
     }
 
     /**
@@ -151,7 +164,7 @@ class WorkoutSessionController extends Controller
     {
         abort_unless($session->user_id === $request->user()->id, 404);
 
-        return response()->json(['session' => $session->load('checkin')]);
+        return response()->json(['session' => $session->load('checkin', 'route')]);
     }
 
     /** Regras de validação da lista de exercícios de um treino feito. */

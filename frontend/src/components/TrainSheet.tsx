@@ -1,3 +1,4 @@
+import { km, loadTrack } from '../lib/track'
 import { openPhotoPicker } from './PhotoPicker'
 import { motion } from 'framer-motion'
 import { Check, ChevronLeft, ChevronRight, Dumbbell, History, Pencil, Play, Plus, Star } from 'lucide-react'
@@ -63,6 +64,7 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
   const [favorites, setFavorites] = useState<Exercise[]>([])
   const [running, setRunning] = useState(loadRun)
   const [cardioRun, setCardioRun] = useState(loadCardio) // corrida/pedal/caminhada cronometrando
+  const [gpsRun, setGpsRun] = useState(loadTrack) // corrida/pedal/caminhada gravando pelo GPS (app)
   const now = useNow(open && !!cardioRun?.runningSince)
   const [form, setForm] = useState<Activity | null>(null)
   // Escolheu a atividade: primeiro a foto (câmera ou galeria); o formulário abre depois, já com ela
@@ -91,6 +93,7 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
     setTab(localStorage.getItem(TAB_KEY) === 'done' ? 'done' : 'now')
     setRunning(loadRun())
     setCardioRun(loadCardio())
+    setGpsRun(loadTrack())
     setForm(null)
     setFormPhoto(null)
     api<{ workouts: Workout[] }>('/workouts').then((r) => setWorkouts(r.workouts)).catch(() => setWorkouts([]))
@@ -174,6 +177,17 @@ export function TrainSheet({ open, onClose }: { open: boolean; onClose: () => vo
             <span className="min-w-0 flex-1">
               <span className="block text-xs text-white/70">{inProgress.phase === 'finished' ? 'Falta a foto' : 'Em andamento'}</span>
               <span className="block truncate font-bold">{inProgress.workoutName}</span>
+            </span>
+            <span className="flex items-center font-bold text-orchid">Continuar <ChevronRight className="size-4" /></span>
+          </button>
+        )}
+
+        {gpsRun && (
+          <button onClick={() => go(`/cardio/${gpsRun.slug}`)} className="flex w-full items-center gap-3 rounded-2xl bg-scrim p-3.5 text-left text-white active:scale-[0.98]">
+            <span className="text-2xl" aria-hidden>{CARDIO[gpsRun.slug].emoji}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs text-white/70">{gpsRun.paused ? 'Pausado' : 'Gravando'}</span>
+              <span className="block truncate font-bold">{CARDIO[gpsRun.slug].label} · {km(gpsRun.distanceM)} km</span>
             </span>
             <span className="flex items-center font-bold text-orchid">Continuar <ChevronRight className="size-4" /></span>
           </button>

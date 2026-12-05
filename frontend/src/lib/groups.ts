@@ -31,6 +31,7 @@ export interface Story {
   user: { id: number; name: string; avatar_url: string | null }
   workout: { name: string; duration_seconds: number; kcal: number; km: number }
   photo_url: string | null
+  route: string | null // percurso do GPS (vale como a foto)
   groups: { id: number; name: string; emoji: string }[]
   reactions: { emoji: string; count: number; mine: boolean }[]
   views: number | null
@@ -62,6 +63,7 @@ export interface GroupPostData {
   user: { id: number; name: string; avatar_url: string | null }
   workout: { name: string; date: string; duration_seconds: number; kcal: number; km: number; exercises: string[] }
   photo_url: string | null
+  route: string | null
   note: string | null
   reactions: { emoji: string; count: number; mine: boolean }[]
   comments_count: number

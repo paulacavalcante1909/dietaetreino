@@ -6,7 +6,7 @@ import { useToast } from '../components/Toast'
 import { Alert, BackButton, Button, Card, Spinner } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { useModules } from '../lib/modules'
-import { disablePush, enablePush, pushState, type PushState } from '../lib/push'
+import { disablePush, enablePush, isAndroidApp, pushState, type PushState } from '../lib/push'
 
 interface Settings {
   meals: boolean
@@ -50,10 +50,10 @@ export function RemindersPage() {
   const timer = useRef<number>(undefined)
 
   useEffect(() => {
-    api<{ settings: Settings; public_key: string | null; available: boolean }>('/notifications/settings').then((r) => {
+    api<{ settings: Settings; public_key: string | null; available: boolean; native_available: boolean }>('/notifications/settings').then((r) => {
       setS(r.settings)
       setPublicKey(r.public_key)
-      setAvailable(r.available)
+      setAvailable(isAndroidApp() ? r.native_available : r.available)
     })
     pushState().then(setState)
   }, [])
@@ -71,7 +71,7 @@ export function RemindersPage() {
   }
 
   const enable = async () => {
-    if (!publicKey) return
+    if (!publicKey && !isAndroidApp()) return
     setBusy(true)
     try {
       const next = await enablePush(publicKey)
@@ -116,7 +116,7 @@ export function RemindersPage() {
         </div>
         <div className="mt-4">
           {state === 'native' ? (
-            <p className="rounded-2xl bg-soft p-3 text-sm">Nesta versão de teste os lembretes não chegam. Eles continuam no app instalado pelo site.</p>
+            <p className="rounded-2xl bg-soft p-3 text-sm">Os lembretes não chegam nesta versão do app. Eles continuam no app instalado pelo site.</p>
           ) : state === 'ios-install' ? (
             <p className="rounded-2xl bg-soft p-3 text-sm">
               Toque em <Share className="inline size-4 align-text-bottom" /> <strong>Compartilhar</strong> → <strong>Adicionar à Tela de Início</strong> e abra o app por lá.

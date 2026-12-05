@@ -17,7 +17,7 @@ import { RecipeEditorPage } from './pages/RecipeEditorPage'
 import { RecipesPage } from './pages/RecipesPage'
 import { TermsPage } from './pages/MiscPages'
 import { ProgressPage } from './pages/ProgressPage'
-import { ErrorBoundary, InstallBanner, OfflineBanner, OutboxSync } from './components/AppChrome'
+import { ErrorBoundary, InstallBanner, NativePush, OfflineBanner, OutboxSync } from './components/AppChrome'
 import { SettingsPage } from './pages/SettingsPage'
 import { CheckinPage } from './pages/CheckinPage'
 import { TrainingPage } from './pages/TrainingPage'
@@ -70,6 +70,7 @@ export default function App() {
           <ScrollToTop />
           <OfflineBanner />
           <OutboxSync />
+          <NativePush />
           <InstallBanner />
           <Routes>
             <Route path="/entrar" element={<Public><LoginPage /></Public>} />

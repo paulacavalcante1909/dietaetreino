@@ -1,3 +1,4 @@
+import { km, loadTrack } from '../lib/track'
 import { motion } from 'framer-motion'
 import { Check, ChevronRight, Dumbbell, Flame, LayoutList, Play, Plus, TrendingDown, TrendingUp, Trophy, Users } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -155,6 +156,16 @@ function NextWorkout({ workouts, trainedToday, isNew }: { workouts: Workout[]; t
     return (
       <Hero label={run.phase === 'finished' ? 'Falta a foto' : 'Treino em andamento'} title={run.workoutName} badge={<Play className="size-6 fill-current" />}>
         <Link to={runPath(run)} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary font-bold text-white active:scale-[0.98]">
+          <Play className="size-5 fill-current" /> Continuar
+        </Link>
+      </Hero>
+    )
+
+  const gps = loadTrack()
+  if (gps)
+    return (
+      <Hero label={gps.paused ? 'Pausado' : 'Gravando'} title={`${CARDIO[gps.slug].label} · ${km(gps.distanceM)} km`} badge={<span className="text-3xl">{CARDIO[gps.slug].emoji}</span>}>
+        <Link to={`/cardio/${gps.slug}`} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary font-bold text-white active:scale-[0.98]">
           <Play className="size-5 fill-current" /> Continuar
         </Link>
       </Hero>

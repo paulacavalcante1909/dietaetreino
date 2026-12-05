@@ -15,6 +15,11 @@ return [
     */
 
     // Lembretes (Web Push). Chaves: php artisan reminders:vapid
+    // App Android: arquivo JSON da conta de serviço do Firebase (fora do repositório)
+    'fcm' => [
+        'credentials' => env('FCM_CREDENTIALS'),
+    ],
+
     'webpush' => [
         'public_key' => env('VAPID_PUBLIC_KEY'),
         'private_key' => env('VAPID_PRIVATE_KEY'),

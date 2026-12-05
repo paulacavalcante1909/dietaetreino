@@ -239,6 +239,8 @@ export interface WorkoutSessionData {
   weight_estimated?: boolean
   exercises: SessionExercise[]
   checkin?: { id: number; note: string | null; photo_url: string | null } | null // foto/anotação
+  /** Percurso do GPS (corrida, pedal, caminhada gravados no app) */
+  route?: { polyline: string; preview: string; distance_m: number; moving_seconds: number; splits: number[] } | null
 }
 
 export interface Weight {

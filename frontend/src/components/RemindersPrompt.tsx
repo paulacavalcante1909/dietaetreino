@@ -1,7 +1,7 @@
 import { Bell, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import { enablePush, pushState } from '../lib/push'
+import { enablePush, isAndroidApp, pushState } from '../lib/push'
 import { useModules } from '../lib/modules'
 import type { DayData } from '../lib/types'
 import { useToast } from './Toast'
@@ -36,8 +36,8 @@ export function RemindersPrompt({ day }: { day: DayData }) {
   const enable = async () => {
     setBusy(true)
     try {
-      const r = await api<{ public_key: string | null }>('/notifications/settings')
-      if (!r.public_key) throw new Error()
+      const r = await api<{ public_key: string | null; native_available: boolean }>('/notifications/settings')
+      if (isAndroidApp() ? !r.native_available : !r.public_key) throw new Error()
       const state = await enablePush(r.public_key)
       localStorage.setItem(KEY, state)
       setShow(false)

@@ -11,7 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
-/** Lembretes: preferências, aparelhos inscritos (Web Push), teste e "+250 ml" direto da notificação. */
+/** Lembretes: preferências, aparelhos inscritos (Web Push e app Android), teste e "+250 ml" direto da notificação. */
 class NotificationController extends Controller
 {
     private const HM = 'regex:/^([01]\d|2[0-3]):[0-5]\d$/';
@@ -23,7 +23,8 @@ class NotificationController extends Controller
         return response()->json([
             'settings' => NotificationSetting::for($user),
             'public_key' => config('services.webpush.public_key'),
-            'available' => $sender->configured(),
+            'available' => $sender->webConfigured(),
+            'native_available' => $sender->nativeConfigured(),
             'devices' => PushSubscription::where('user_id', $user->id)->count(),
         ]);
     }
@@ -77,6 +78,30 @@ class NotificationController extends Controller
             'endpoint_hash' => $hash,
             'p256dh' => $data['keys']['p256dh'],
             'auth' => $data['keys']['auth'],
+            'user_agent' => mb_substr((string) $request->userAgent(), 0, 255),
+        ])->save();
+
+        if (isset($data['timezone'])) {
+            NotificationSetting::for($request->user())->update(['timezone' => $data['timezone']]);
+        }
+
+        return response()->json(['ok' => true], 201);
+    }
+
+    /** Inscreve o app Android (token do Firebase); o mesmo token não duplica */
+    public function subscribeNative(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'token' => ['required', 'string', 'max:4096'],
+            'timezone' => ['sometimes', 'timezone:all'],
+        ]);
+        $hash = hash('sha256', $data['token']);
+        $sub = PushSubscription::firstOrNew(['endpoint_hash' => $hash]);
+        $sub->user_id = $request->user()->id;
+        $sub->fill([
+            'kind' => 'fcm',
+            'endpoint' => $data['token'],
+            'endpoint_hash' => $hash,
             'user_agent' => mb_substr((string) $request->userAgent(), 0, 255),
         ])->save();
 

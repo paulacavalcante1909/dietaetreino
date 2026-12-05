@@ -191,6 +191,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/notifications/settings', [NotificationController::class, 'update']);
     Route::post('/notifications/test', [NotificationController::class, 'test'])->middleware('throttle:6,1');
     Route::post('/push/subscriptions', [NotificationController::class, 'subscribe']);
+    Route::post('/push/native', [NotificationController::class, 'subscribeNative']);
     Route::delete('/push/subscriptions', [NotificationController::class, 'unsubscribe']);
     Route::delete('/water/{water}', [WaterController::class, 'destroy']);
 });

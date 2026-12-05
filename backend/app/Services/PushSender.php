@@ -7,12 +7,24 @@ use App\Models\User;
 use Minishlink\WebPush\Subscription;
 use Minishlink\WebPush\WebPush;
 
-/** Envia notificações Web Push para todos os aparelhos inscritos de uma pessoa. */
+/** Envia as notificações para todos os aparelhos inscritos de uma pessoa: navegadores (Web Push) e app Android (Firebase). */
 class PushSender
 {
+    public function __construct(private FcmSender $fcm) {}
+
     public function configured(): bool
     {
+        return $this->webConfigured() || $this->fcm->configured();
+    }
+
+    public function webConfigured(): bool
+    {
         return filled(config('services.webpush.public_key')) && filled(config('services.webpush.private_key'));
+    }
+
+    public function nativeConfigured(): bool
+    {
+        return $this->fcm->configured();
     }
 
     /**
@@ -21,9 +33,10 @@ class PushSender
      */
     public function send(User $user, array $message): int
     {
-        $subs = PushSubscription::where('user_id', $user->id)->get();
-        if ($subs->isEmpty() || ! $this->configured()) {
-            return 0;
+        [$native, $subs] = PushSubscription::where('user_id', $user->id)->get()->partition(fn ($sub) => $sub->kind === 'fcm');
+        $ok = $this->fcm->send($native, $message);
+        if ($subs->isEmpty() || ! $this->webConfigured()) {
+            return $ok;
         }
 
         $push = new WebPush(['VAPID' => [
@@ -40,7 +53,6 @@ class PushSender
             ]), $payload);
         }
 
-        $ok = 0;
         foreach ($push->flush() as $report) {
             $sub = $subs->firstWhere('endpoint', $report->getEndpoint());
             if ($report->isSuccess()) {

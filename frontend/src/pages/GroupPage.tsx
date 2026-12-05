@@ -1,3 +1,5 @@
+import { RouteDrawing } from '../components/RouteDrawing'
+import { decode } from '../lib/polyline'
 import { motion } from 'framer-motion'
 import { Camera, Copy, Flag, Flame, LogOut, MessageCircle, MoreHorizontal, Route, Send, Share2, Timer, Trash2, UserMinus, UserPlus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -265,7 +267,11 @@ function Feed({ group, onChanged }: { group: GroupDetail; onChanged: () => void 
               {p.can_delete ? <Trash2 className="size-4" /> : <MoreHorizontal className="size-5" />}
             </button>
           </header>
-          {p.photo_url && <img src={p.photo_url} alt={`Treino de ${p.user.name}`} loading="lazy" className="aspect-[4/5] w-full object-cover" />}
+          {p.photo_url ? (
+            <img src={p.photo_url} alt={`Treino de ${p.user.name}`} loading="lazy" className="aspect-[4/5] w-full object-cover" />
+          ) : p.route ? (
+            <div className="bg-soft p-6"><RouteDrawing points={decode(p.route)} className="aspect-square w-full" /></div>
+          ) : null}
           <div className="space-y-2 p-3">
             <p className="font-bold">{p.workout.name}</p>
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">

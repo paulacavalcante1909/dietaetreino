@@ -40,7 +40,7 @@ class StoryController extends Controller
             ->select('session_id', DB::raw('MAX(id) as id'))
             ->groupBy('session_id')
             ->pluck('id');
-        $posts = GroupPost::with(['user:id,name,avatar_path', 'session.checkin', 'group:id,name,emoji'])->whereIn('id', $latest)->get();
+        $posts = GroupPost::with(['user:id,name,avatar_path', 'session.checkin', 'session.route:id,workout_session_id,preview', 'group:id,name,emoji'])->whereIn('id', $latest)->get();
         $sessionIds = $posts->pluck('session_id');
 
         // Todos os posts desses treinos nos meus grupos (para "em quais grupos" e as reações)
@@ -68,6 +68,7 @@ class StoryController extends Controller
                     'km' => round(collect($s->exercises)->sum(fn ($e) => (float) ($e['distance_km'] ?? 0)), 2),
                 ],
                 'photo_url' => $s->checkin?->photo_url,
+                'route' => $s->route?->preview, // percurso do GPS: vale como a foto
                 'groups' => $allPosts[$p->session_id]->map(fn (GroupPost $gp) => ['id' => $gp->group->id, 'name' => $gp->group->name, 'emoji' => $gp->group->emoji])->unique('id')->values(),
                 'reactions' => collect(GroupReaction::EMOJIS)->map(fn ($e) => [
                     'emoji' => $e,

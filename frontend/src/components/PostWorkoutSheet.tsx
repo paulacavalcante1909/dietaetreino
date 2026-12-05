@@ -1,3 +1,5 @@
+import { RouteDrawing } from './RouteDrawing'
+import { decode } from '../lib/polyline'
 import { openPhotoPicker, openPickerNow } from './PhotoPicker'
 import { Camera, ChevronLeft, ChevronRight, Plus, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -16,6 +18,7 @@ interface Postable {
   duration_seconds: number
   kcal_burned: number | null
   photo_url: string | null
+  route: string | null // percurso do GPS: vale como a foto
   group_ids: number[]
   open_ids: number[]
 }
@@ -63,6 +66,8 @@ export function PostWorkoutSheet({ open, onClose, onNew, onPosted }: { open: boo
                   <button onClick={() => setPicked(s)} className="flex w-full items-center gap-3 rounded-2xl bg-soft p-2 pr-3 text-left active:scale-[0.98]">
                     {s.photo_url ? (
                       <img src={s.photo_url} alt="" className="size-12 shrink-0 rounded-xl object-cover" />
+                    ) : s.route ? (
+                      <span className="size-12 shrink-0 rounded-xl bg-surface p-1"><RouteDrawing points={decode(s.route)} className="size-full" width={3} markers={false} /></span>
                     ) : (
                       <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-surface text-muted"><Camera className="size-5" /></span>
                     )}
@@ -93,10 +98,10 @@ function PostStep({ session, onBack, onDone }: { session: Postable; onBack: () =
   // Treino sem foto: o seletor (câmera ou galeria) já abre ao escolher
   const opened = useRef(false)
   useEffect(() => {
-    if (session.photo_url || opened.current) return
+    if (session.photo_url || session.route || opened.current) return
     opened.current = true
     openPickerNow(input.current)
-  }, [session.photo_url])
+  }, [session.photo_url, session.route])
 
   const pick = async (file: File) => {
     setUploading(true)
@@ -132,7 +137,13 @@ function PostStep({ session, onBack, onDone }: { session: Postable; onBack: () =
       </button>
 
       <input ref={input} type="file" accept="image/*" data-facing="user" hidden onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
-      {photo ? (
+      {!photo && session.route ? (
+        <div className="flex items-center gap-3 rounded-2xl bg-soft p-2 pr-3">
+          <span className="size-14 shrink-0 rounded-xl bg-surface p-1"><RouteDrawing points={decode(session.route)} className="size-full" width={3} markers={false} /></span>
+          <span className="min-w-0 flex-1 text-sm font-semibold">Percurso</span>
+          <button onClick={() => openPhotoPicker(input.current)} className="text-sm font-semibold text-link">Pôr foto</button>
+        </div>
+      ) : photo ? (
         <div className="flex items-center gap-3 rounded-2xl bg-soft p-2 pr-3">
           <img src={photo} alt="Foto do treino" className="size-14 shrink-0 rounded-xl object-cover" />
           <span className="min-w-0 flex-1 text-sm font-semibold">Foto do treino</span>
@@ -149,7 +160,7 @@ function PostStep({ session, onBack, onDone }: { session: Postable; onBack: () =
 
       <GroupPostChips state={groupPost} />
 
-      <Button onClick={post} loading={sending} disabled={!photo || groupPost.count === 0}>
+      <Button onClick={post} loading={sending} disabled={(!photo && !session.route) || groupPost.count === 0}>
         <Users className="size-5" /> Postar{groupPost.count > 0 ? ` (${groupPost.count})` : ''}
       </Button>
     </div>

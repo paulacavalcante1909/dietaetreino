@@ -15,6 +15,8 @@ const config: CapacitorConfig = {
   },
   // As margens do entalhe e da barra de baixo já são tratadas pelo CSS (safe-area)
   ios: { contentInset: 'never' },
+  // GPS com a tela apagada: sem isso o Android para de mandar a localização depois de ~5 min
+  android: { useLegacyBridge: true },
 }
 
 export default config

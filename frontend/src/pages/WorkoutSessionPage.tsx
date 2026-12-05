@@ -4,7 +4,7 @@ import { HoldToDragItem } from '../components/HoldToDrag'
 import { enqueue, flush, isOffline, newRef } from '../lib/outbox'
 import { ExerciseRow, exerciseLine } from '../components/SessionSummary'
 import { AnimatePresence, motion, Reorder } from 'framer-motion'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ExerciseImage } from '../components/ExerciseImage'
 import { ExerciseMenu } from '../components/ExerciseMenu'
@@ -243,7 +243,11 @@ function LiveView({ run, setRun }: { run: RunState; setRun: SetRun }) {
   }, [now, run.timerEndsAt, run.timerKey])
 
   const closeRunner = () => setRun((r) => ({ ...r, current: null }))
-  const setsItem = item(setsKey)
+  // Uma cópia só, feita ao abrir: o cronômetro redesenha a tela o tempo todo e a folha voltaria ao valor original
+  const setsSheetItem = useMemo(() => {
+    const i = item(setsKey)
+    return i ? { ...i, distance_km: i.distanceKm ?? null } : null
+  }, [setsKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="safe-top mx-auto max-w-lg px-5 pt-4 pb-32">
@@ -356,7 +360,7 @@ function LiveView({ run, setRun }: { run: RunState; setRun: SetRun }) {
         onClose={() => setAdjusting(false)}
       />
       <SetsSheet
-        item={setsItem ? { ...setsItem, distance_km: setsItem.distanceKm ?? null } : null}
+        item={setsSheetItem}
         isNew={false}
         withDistance
         onClose={() => setSetsKey(null)}

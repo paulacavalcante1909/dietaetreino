@@ -1,3 +1,8 @@
+import { RouteView } from '../components/RouteView'
+import { Splits } from '../components/GpsActivity'
+import { clock } from '../lib/cardio'
+import { km, pace } from '../lib/track'
+import { decode } from '../lib/polyline'
 import { clearRun, loadRun } from '../lib/run'
 import { ask } from '../components/Dialog'
 import { Download, Dumbbell, Flame, Pencil, Route, Share2, Timer, Trash2, Users } from 'lucide-react'
@@ -126,6 +131,23 @@ export function TrainingPage() {
         </button>
       </header>
 
+      {/* Percurso do GPS: mapa (ou desenho), números e ritmo de cada km */}
+      {session.route && (
+        <div className="mb-4 space-y-3">
+          <RouteView points={decode(session.route.polyline)} />
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <RouteStat value={km(session.route.distance_m)} label="km" />
+            <RouteStat value={clock(session.route.moving_seconds * 1000)} label="em movimento" />
+            {BIKE.test(session.workout_name) ? (
+              <RouteStat value={session.route.moving_seconds ? ((session.route.distance_m / session.route.moving_seconds) * 3.6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '–'} label="km/h" />
+            ) : (
+              <RouteStat value={pace(session.route.distance_m ? session.route.moving_seconds / (session.route.distance_m / 1000) : null)} label="ritmo /km" />
+            )}
+          </div>
+          {session.route.splits.length > 0 && !BIKE.test(session.workout_name) && <Splits splits={session.route.splits} />}
+        </div>
+      )}
+
       {/* Prévia da imagem de compartilhar */}
       <div className="relative overflow-hidden rounded-[var(--radius-card)] bg-soft shadow-lg">
         {card ? <img src={card.url} alt={`Resumo do treino ${session.workout_name}`} className="aspect-[4/5] w-full object-cover" /> : <div className="aspect-[4/5] w-full animate-pulse" />}
@@ -211,6 +233,17 @@ function Stat({ icon, value, label }: { icon: ReactNode; value: string; label: s
     <div className="rounded-2xl bg-surface p-2.5 shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)]">
       <p className="flex justify-center">{icon}</p>
       <p className="truncate font-bold">{value}</p>
+      <p className="text-xs text-muted">{label}</p>
+    </div>
+  )
+}
+
+const BIKE = /pedal|bicicleta|bike/i
+
+function RouteStat({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="rounded-2xl bg-surface p-2.5 shadow-[0_2px_12px_-4px_rgba(31,23,36,0.08)]">
+      <p className="truncate font-display text-xl font-semibold tabular-nums">{value}</p>
       <p className="text-xs text-muted">{label}</p>
     </div>
   )

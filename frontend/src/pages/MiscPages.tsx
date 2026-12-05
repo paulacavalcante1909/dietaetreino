@@ -30,15 +30,16 @@ export function TermsPage() {
           <li><strong>Saúde e hábitos</strong> (dados pessoais sensíveis pela LGPD): metas, alimentos registrados, água, peso, fichas e treinos realizados, gasto calórico estimado.</li>
           <li><strong>Fotos dos treinos</strong>, se você optar por enviar.</li>
           <li><strong>Fotos de comida, de rótulos e fichas de treino</strong>, se você usar a leitura por IA (não ficam guardadas).</li>
-          <li>Preferências do app (tema, metas, refeições). Não coletamos localização, contatos nem dados de outros apps.</li>
+          <li><strong>Localização</strong>, só no app para celular e só enquanto a tela de corrida, pedal ou caminhada estiver aberta ou uma atividade estiver em andamento (inclusive com a tela apagada): guardamos o percurso, a distância e o ritmo das atividades que você finalizar.</li>
+          <li>Preferências do app (tema, metas, refeições). Não coletamos contatos nem dados de outros apps.</li>
         </ul>
 
         <h2 className="pt-2 font-semibold text-ink">3. Para que usamos e base legal</h2>
         <p>
           Usamos seus dados <strong>somente para fazer o app funcionar para você</strong>: mostrar seu dia, seu histórico e seus gráficos. A base legal é o
           seu <strong>consentimento</strong> (LGPD, art. 11, I), dado ao aceitar estes termos, e a execução do serviço que você solicitou. Não vendemos,
-          não alugamos e não compartilhamos seus dados com anunciantes. O único envio a terceiros é o das fotos de comida e de rótulos e dos treinos que você
-          pedir para a inteligência artificial ler (item 4).
+          não alugamos e não compartilhamos seus dados com anunciantes. Os envios a terceiros são o das fotos de comida e de rótulos e dos treinos que você
+          pedir para a inteligência artificial ler e o do mapa de ruas (item 4).
         </p>
 
         <h2 className="pt-2 font-semibold text-ink">4. Onde ficam e quem acessa</h2>
@@ -53,6 +54,11 @@ export function TermsPage() {
           alimentos e exercícios. Não enviamos seu nome, e-mail nem outros dados da conta. O conteúdo não fica guardado no app; a Anthropic pode mantê-lo por tempo limitado,
           conforme a política dela. Os resultados são estimativas: confira antes de salvar. Se a ficha tiver dados pessoais que você não quer enviar, cubra-os na
           foto. Para não usar, basta não enviar.
+        </p>
+
+        <p>
+          <strong>Percursos:</strong> só você vê, a não ser que poste a atividade num grupo: aí os participantes veem o desenho do percurso inteiro, inclusive o começo e o fim.
+          Para mostrar o mapa de ruas, o celular busca as imagens da região no <strong>OpenFreeMap</strong>, sem enviar o percurso nem dados da conta. Para não usar, escolha “Desenho”.
         </p>
 
         <h2 className="pt-2 font-semibold text-ink">5. Por quanto tempo guardamos</h2>
@@ -93,6 +99,7 @@ export function TermsPage() {
             Alimentos genéricos: Tabela Brasileira de Composição de Alimentos (TACO), 4ª edição — NEPA/UNICAMP. Valores de leite integral e desnatado
             complementados com o USDA FoodData Central.
           </li>
+          <li>Mapas: OpenFreeMap e OpenMapTiles, com dados do OpenStreetMap e seus colaboradores.</li>
           <li>
             Exercícios e imagens:{' '}
             <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer" className="text-link underline">

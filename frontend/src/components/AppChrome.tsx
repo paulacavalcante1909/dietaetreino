@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Component, useEffect, useState, type ReactNode } from 'react'
 import { isNative } from '../lib/native'
+import { listenNativePush } from '../lib/push'
+import { useNavigate } from 'react-router-dom'
 import { useTheme } from '../lib/theme'
 import { flush } from '../lib/outbox'
 import { useToast } from './Toast'
@@ -154,5 +156,16 @@ export function OutboxSync() {
       clearInterval(id)
     }
   }, [toast])
+  return null
+}
+
+/** App Android: tocar na notificação abre a tela dela; com o app aberto, vira um aviso */
+export function NativePush() {
+  const navigate = useNavigate()
+  const toast = useToast()
+  useEffect(() => listenNativePush({
+    open: (url) => (url.startsWith('/') ? navigate(url) : window.location.assign(url)),
+    show: (title) => title && toast({ text: title }),
+  }), [navigate, toast])
   return null
 }
